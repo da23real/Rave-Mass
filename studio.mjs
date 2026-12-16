@@ -1,0 +1,185 @@
+// Orthogonal camera axes with optional perspective. The rasterizer needs no GPU,
+// remote resources or driver extension. Angles are in radians.
+import {renderColor,plateau} from './geometry.mjs'
+export function initialView(p,ref){
+ if(ref?.on&&p.type==='bracelet')return {...home,az:.49,el:.34,roll:-.88}
+ if(p.pose!=='flat')return {...home,az:.47,el:.255,roll:0}
+ return {...home}
+}
+export const home={az:.81,el:.568,roll:.115,perspective:true,zoom:1,x:0,y:0}
+const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
+const dot=(a,v)=>a[0]*v[0]+a[1]*v[1]+a[2]*v[2]
+function camera(c){
+ const u=Math.cos(c.az),v=Math.sin(c.az),a=Math.sin(c.el),b=Math.cos(c.el)
+ const r=Math.cos(c.roll),s=Math.sin(c.roll)
+ const X=[r*u+s*v*a,r*v-s*u*a,-s*b], Y=[s*u-r*v*a,s*v+r*u*a,r*b]
+ const Z=[b*v,-b*u,a]
+ return {X,Y,Z}
+}
+export function frame(mesh,c,width,height,frac=.78){
+ const {X,Y,Z}=camera(c),r=mesh.rad
+ const z0=mesh.p.pose==='flat'?mesh.p.w/2:plateau(mesh.p)
+ const f=c.perspective?Math.max(5.8*r,mesh.size[2]*2.2):1e10
+ const pts=new Array(mesh.verts.length)
+ let x0=1e10,x1=-1e10,y0=1e10,y1=-1e10
+ for(let i=0;i<pts.length;i++){
+  const p=mesh.verts[i],z=dot(Z,p)-Z[2]*z0,k=f/(f-z)
+  const x=k*(dot(X,p)-X[2]*z0),y=-k*(dot(Y,p)-Y[2]*z0)
+  x0=Math.min(x,x0);x1=Math.max(x,x1)
+  y0=Math.min(y,y0);y1=Math.max(y,y1)
+  pts[i]=[x,y,z*k,p[3]]
+ }
+ // Keep the scale steady over the normal orbit and reserve space for controls.
+ const inset=c.fit??.82
+ const sc=c.zoom*Math.min(frac*width/(2*r),mesh.p.pose==='flat'?height*inset/(r*1.115+mesh.p.w*.84):Infinity,
+   height*inset/(y1-y0),width*(frac+.04)/(x1-x0))
+ const dx=width*(.5+c.x)-(x1+x0)*sc*.5,dy=height*(.5+c.y)-(y1+y0)*sc*.5
+ for(const p of pts){p[0]=p[0]*sc+dx;p[1]=p[1]*sc+dy;p[2]*=sc}
+ function project(x,y,z){
+  const pos=[x,y,z-z0],k=f/(f-dot(Z,pos))
+  return [dx+sc*k*dot(X,pos),dy-sc*k*dot(Y,pos)]
+ }
+ return {X,Y,Z,sc,dx,dy,pts,project,diam:2*r*sc,width,height}
+}
+// Studio softboxes reflected in a satin metal finish, stored as a matcap.
+const cache=new Map()
+function soft(v,w){const a=v/w;return Math.exp(-a*a)}
+function material(id){
+ const channels=[1,3,5].map(j=>parseInt(id.slice(j,j+2),16)/255)
+ if(cache.has(id))return cache.get(id)
+ const data=new Uint8ClampedArray(512*512*4)
+ for(let j=0;j<512;j++)for(let i=0;i<512;i++){
+  const x=(i-255.5)/256,y=(j-255.5)/256
+  const z=Math.sqrt(Math.max(0,1-x*x-y*y))
+  const s=x*2*z,t=y*2*z,q=z*z*2-1
+  const ceiling=soft(y-.62,.36)
+  const left=soft(s+.73+.22*t,.31)*(.65+.35*z)
+  const strip=soft(x+.295-.16*y,.117)
+  const right=soft(s-.86+.03*t,.16)*(.88+.12*t)
+  const low=soft(y+.74,.23)
+  const front=soft(x-.45+.21*y,.30)*soft(y-.27,.51)
+  const white=soft(t-.76+.11*s,.14)
+  const rim=Math.pow(1-z,3)
+  const spec=left*.53+strip*.51+right*.57+low*.34+white*.42+front*.32
+  let L=.265+.34*ceiling+.09*t-.085*q+.12*soft(y+.25,.32)+spec+.35*rim
+  L-=.148*soft(y+.16*x+.32,.106)+.16*soft(x+.01-.16*y,.145)
+  L=clamp(L+.25*soft(x,.15)*soft(y,.14),.095,1.22)
+  const tint=soft(x-.96,.22)*(.32+.68*soft(y,.4))+.35*soft(x+.84,.11)*soft(y+.38,.25)
+  const surface=L*.945+.09
+  const glint=Math.max(0,L-.68)**2*.67+.075*rim
+  const o=(j*512+i)*4
+  for(let k=0;k<3;k++){
+   const C=channels[k]
+   const m=surface*C+glint*(1-C*.35)+.021+(.055+.09*C)*tint*(k===0?1:k===1?-.42:.16)
+   data[o+k]=255*m
+  }
+ }
+ if(cache.size>=14)cache.delete(cache.keys().next().value)
+ cache.set(id,data);return data
+}
+export function raster(mesh,view,id,quick=false,wire=false){
+ const {X,Y,Z,pts,width:W,height:H,dx,dy,diam}=view
+ const size=W*H, pixels=new Uint8ClampedArray(size*4)
+ const depth=new Float32Array(size).fill(-1e8),norm=new Int32Array(size), ambient=new Float32Array(size)
+ const colorIndex=new Uint8Array(size)
+ const skin=(mesh.reference?.skin||'#b59384').slice(1).match(/../g).map(c=>parseInt(c,16))
+ const palettes=[]
+ for(const k of new Set(mesh.roles))if(k!==5)palettes[k]=material(renderColor(mesh.p,k))
+ const alert=mesh.warn?-Math.cos(mesh.p.angle*Math.PI/180)-1e-5:-2
+ for(let i=0;i<mesh.faces.length;i++){
+  const f=mesh.faces[i],a=pts[f[0]],b=pts[f[1]],c=pts[f[2]],n=mesh.normals[i]
+  const part=mesh.roles[i]
+  const role=(part<3||part>=7&&!['mask','cut'].includes(mesh.p.layers[part-7].use))&&n[2]<alert&&f.some(j=>mesh.verts[j][2]>.01)?6:part
+  const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1]
+  const det=ux*vy-uy*vx
+  if(det>=-1e-8)continue
+  const left=Math.max(0,Math.ceil(Math.min(a[0],b[0],c[0]))),right=Math.min(W-1,Math.floor(Math.max(a[0],b[0],c[0])))
+  const top=Math.max(0,Math.ceil(Math.min(a[1],b[1],c[1]))),bot=Math.min(H-1,Math.floor(Math.max(a[1],b[1],c[1])))
+  const ds=vy/det,dt=-uy/det,hs=-vx/det,ht=ux/det
+  const nx=Math.round(255+251*dot(X,n)),ny=Math.round(255+251*dot(Y,n))
+  const lookup=(ny<<10)+nx
+  const bore=mesh.p.pose==='flat'&&mesh.p.shape<5&&f[0]<mesh.coreEnd&&f[1]<mesh.coreEnd&&f[2]<mesh.coreEnd&&(f[0]&1)&&(f[1]&1)&&(f[2]&1)&&Math.abs(n[2])<.27
+  let ix=0,iy=0,sdx=0,sdy=0,tdx=0,tdy=0
+  if(bore){
+   const radius=mesh.p.d/2
+   const xy=f.map(q=>{const [x,y]=mesh.verts[q];return [255-251*(X[0]*x+X[1]*y)/radius,255-251*(Y[0]*x+Y[1]*y)/radius]})
+   ix=xy[0][0];iy=xy[0][1]
+   sdx=xy[1][0]-ix;sdy=xy[1][1]-iy;tdx=xy[2][0]-ix;tdy=xy[2][1]-iy
+  }
+  const bias=.5+.5*clamp(.65+dot(Z,n)*.65,.3,1)
+  const light=wire?Math.max(.25,280/diam):0
+  for(let y=top;y<=bot;y++){
+   let k=y*W+left,s=(left-a[0])*ds+(y-a[1])*hs,t=(left-a[0])*dt+(y-a[1])*ht
+   for(let x=left;x<=right;x++,k++,s+=ds,t+=dt){
+    if(s< -1e-7||t< -1e-7||s+t>1.0000001)continue
+    const l=1-s-t, z=l*a[2]+s*b[2]+t*c[2]
+    if(z<depth[k])continue
+    depth[k]=z;norm[k]=bore?((Math.round(iy+s*sdy+t*tdy)<<10)+Math.round(ix+s*sdx+t*tdx)):lookup
+    let ao=(a[3]*l+b[3]*s+c[3]*t)*bias
+    if(wire&&(s<light*Math.hypot(ds,hs)||t<light*Math.hypot(dt,ht)||l<light*Math.hypot(ds+dt,hs+ht)))ao*=.23
+    ambient[k]=ao; colorIndex[k]=role
+   }
+  }
+ }
+ if(quick)view.hit=colorIndex
+ const taps=[]
+ if(!quick)for(let k=0;k<16;k++){
+  const r=diam*(.0028+.052*((k+.2)/16)**2),q=k*2.399963
+  taps.push([Math.round(Math.cos(q)*r),Math.round(Math.sin(q)*r),r])
+ }
+ const gsize=Math.max(1,Math.round(diam/780))
+ for(let y=0;y<H;y++)for(let x=0,k=y*W;x<W;x++,k++){
+  const z=depth[k];if(z< -1e7)continue
+  const code=norm[k], nx=(code&1023)-255,ny=(code>>10)-255
+  const nz=Math.sqrt(Math.max(0,251*251-nx*nx-ny*ny))
+  const xx=clamp(Math.round(255+nx*.975+44*(x-dx)/diam),0,511)
+  const yy=clamp(Math.round(255+ny*.975-44*(y-dy)/diam),0,511)
+  const ix=4*(yy*512+xx)
+  let occ=0,glint=0
+  if(!quick){
+   for(let i=0;i<taps.length;i++){
+    const tap=taps[(i+(k&7))&15],vx=tap[0],vy=tap[1]
+    if(x+vx<0||x+vx>=W||y+vy<0||y+vy>=H)continue
+    const dz=depth[k+vx+vy*W]-z
+    if(Math.abs(dz)>diam*.23)continue
+    const diffuse=(nx*vx-ny*vy+nz*dz)/(251*Math.sqrt(vx*vx+vy*vy+dz*dz+.01))
+    if(diffuse>.06)occ+=(diffuse-.06)*Math.max(0,1-Math.abs(dz)/(diam*.23))
+   }
+   for(let i=0;i<4;i++){
+    const offset=i===0?-gsize:i===1?gsize:i===2?-gsize*W:gsize*W
+    const nb=norm[k+offset]
+    if(nb===code||depth[k+offset]>z+gsize*1.8)continue
+    const jump=Math.abs((nb&1023)-nx-255)+Math.abs((nb>>10)-ny-255)
+    if(jump>43)glint=Math.max(glint,clamp((jump-43)/180,0,1)*(i%2===0?.37:.16))
+   }
+  }
+  const grain=quick?0:((Math.imul(k^k>>>12,1597334677)>>>24)/255-.50)*6
+  const m=ambient[k]*Math.max(.36,1-occ*.079)
+  const add=glint*119*m+grain
+  const j=k*4,idx=colorIndex[k]
+  if(idx===5){
+   const tone=m*(.69+.38*ny/251-.18*nx/251+.27*nz/251)
+   pixels[j]=skin[0]*tone+grain;pixels[j+1]=skin[1]*tone+grain;pixels[j+2]=skin[2]*tone+grain
+   pixels[j+3]=255;continue
+  }
+  if(idx===6){
+   pixels[j]=255*m;pixels[j+1]=98*m;pixels[j+2]=20*m;pixels[j+3]=255
+   continue
+  }
+  if(idx>=7&&['mask','cut'].includes(mesh.p.layers[idx-7].use)&&((x+y)%Math.max(7,Math.round(diam/34)))<Math.max(2,diam/160)){
+   pixels[j]=255;pixels[j+1]=230;pixels[j+2]=240;pixels[j+3]=255;continue
+  }
+  const pal=palettes[idx]
+  pixels[j]=pal[ix]*m+add
+  pixels[j+1]=pal[ix+1]*m+add
+  pixels[j+2]=pal[ix+2]*m+add
+  pixels[j+3]=255
+ }
+ return pixels
+}
+export function paintModel(canvas,mesh,c,quick=false,wire=false,frac=.78){
+ const view=frame(mesh,c,canvas.width,canvas.height,frac)
+ const pixels=raster(mesh,view,mesh.p.color,quick,wire)
+ canvas.getContext('2d').putImageData(new ImageData(pixels,canvas.width,canvas.height),0,0)
+ return view
+}

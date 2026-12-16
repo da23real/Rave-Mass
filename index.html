@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16161a">
+<title>Rave Mass V8.00 — Atelier de bijoux 3D</title>
+<meta name="description" content="Crée tes bracelets et colliers rigides en 3D. Règle chaque dimension et exporte ton bijou en STL.">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="editor.css">
+<link rel="modulepreload" href="studio.mjs">
+<link rel="modulepreload" href="geometry.mjs">
+</head>
+<body class="advanced">
+<header>
+ <div class="brand"><img alt="" src="logo.svg"><span>Rave Mass</span></div>
+ <i class="rule"></i>
+ <button id="title" title="Renommer la création"><span id="pieceName">Bracelet Impact</span><i data-icon="pencil"></i></button>
+ <div class="grow"></div>
+ <div id="modes" class="segments" role="group" aria-label="Mode de conception">
+  <button id="express">Express</button><button id="studio" title="Mode avancé · couches mères et filles" aria-pressed="true"><i data-icon="layers"></i>Studio</button>
+ </div>
+ <div class="grow"></div>
+ <div class="tools"><button id="undo" aria-label="Annuler" title="Annuler (Ctrl + Z)" disabled><i data-icon="undo"></i></button><button id="redo" aria-label="Rétablir" title="Rétablir (Ctrl + Y)" disabled><i data-icon="redo"></i></button></div>
+ <i class="rule"></i>
+ <select id="lang" aria-label="Langue" title="Langue" translate="no"><option value="fr">FR</option><option value="en">EN</option><option value="de">DE</option><option value="it">IT</option><option value="es">ES</option></select>
+ <button class="btn" id="save" aria-label="Enregistrer" title="Enregistrer dans ce navigateur"><i data-icon="save"></i><span>Enregistrer</span></button>
+ <button class="btn primary" id="export" aria-label="Exporter"><i data-icon="download"></i><span>Exporter</span><i data-icon="down"></i></button>
+</header>
+<main>
+ <section id="layerPanel" aria-label="Couches de motifs">
+  <div id="panelHead"><h2>Couches</h2><button id="blankBase" title="Repartir d’un anneau lisse aux mêmes dimensions">Anneau nu</button></div>
+  <div class="insert"><button class="btn" id="newMother"><i data-icon="plus"></i>Mère</button><button class="btn" id="newChild"><i data-icon="plus"></i>Fille</button></div>
+  <div id="layerList"></div>
+  <div class="layerActions tools">
+   <button id="moveUp" aria-label="Monter la couche" title="Monter la couche"><i data-icon="prev"></i></button>
+   <button id="moveDown" aria-label="Descendre la couche" title="Descendre la couche"><i data-icon="next"></i></button>
+   <button id="cloneLayer" aria-label="Dupliquer la branche" title="Dupliquer la branche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16a2 2 0 0 1-2-2V6a3 3 0 0 1 3-3h8a2 2 0 0 1 2 2"/></svg></button>
+   <button id="dropLayer" aria-label="Supprimer la branche" title="Supprimer la couche et ses filles"><i data-icon="trash"></i></button>
+  </div>
+  <div id="layerFoot">
+   <div id="riskSummary"></div><p class="hint" id="layerAlert" role="status" hidden></p>
+   <button class="btn" id="adapt" hidden>Adapter les motifs</button>
+   <button id="masks" class="opening" aria-pressed="true">Modificateurs<span></span></button>
+   <button id="stlView" class="btn" title="Calculer le corps imprimé et ses logements">Voir le STL du bijou</button>
+  </div>
+ </section>
+ <section class="scene" id="scene" aria-label="Vue 3D du bijou">
+  <div id="view" tabindex="0" role="application" aria-label="Tourner avec la souris ou les flèches. Déplacer avec le clic droit. Zoom avec la molette ou les touches plus et moins.">
+   <canvas id="ground"></canvas><canvas id="model"></canvas><canvas id="rulerOverlay" hidden></canvas>
+  </div>
+  <div class="vtop">
+   <div class="drop">
+    <button class="panel" id="viewBtn" aria-haspopup="true" aria-expanded="false"><i data-icon="cube"></i><span>Perspective</span><i data-icon="down"></i></button>
+    <div id="menu" class="panel" hidden></div>
+   </div>
+   <div class="panel tools"><button id="grid" aria-label="Grille" title="Afficher ou masquer la grille" aria-pressed="true"><i data-icon="grid"></i></button>
+    <button id="wire" aria-label="Maillage" title="Afficher les triangles du STL" aria-pressed="false"><i data-icon="wire"></i></button>
+    <button id="ruler" aria-label="Vue cotée" title="Vue cotée du diamètre et de l’ouverture" aria-pressed="false"><i data-icon="ruler"></i></button></div>
+  </div>
+  <div id="axis" title="Choisir un axe de vue"></div>
+  <div class="vbottom">
+   <button id="swatches" class="panel" title="Choisir les couleurs des pièces" aria-label="Palette de couleurs"><span id="colorsMini"></span><span>Couleurs</span></button>
+   <div class="tools panel" id="zoomTools">
+    <button id="minus" aria-label="Zoom arrière" title="Zoom arrière"><i data-icon="minus"></i></button>
+    <button id="zoom" title="Remettre le zoom à 100 %">100 %</button>
+    <button id="plus" aria-label="Zoom avant" title="Zoom avant"><i data-icon="plus"></i></button>
+    <i class="rule"></i>
+    <button id="center" title="Recentrer la vue (double-clic)" aria-label="Recentrer la vue"><i data-icon="focus"></i></button>
+   </div>
+   <div class="panel" id="tryGroup">
+    <button id="try" aria-pressed="false" aria-label="Poignet" title="Afficher ou retirer le poignet"><i data-icon="wrist"></i><span>Poignet</span></button>
+    <button id="tune" title="Régler le tour de poignet" aria-label="Régler le tour de poignet" hidden><i data-icon="sliders"></i></button>
+   </div>
+   <div class="tools panel" id="expandTools"><button id="expand" title="Agrandir l’aperçu" aria-label="Agrandir l’aperçu"><i data-icon="expand"></i></button></div>
+  </div>
+  <div id="wristPanel" class="panel" hidden>
+   <div class="heading"><h2>Repère de poignet</h2><button class="close" id="closeWrist" title="Réduire" aria-label="Réduire"><i data-icon="x"></i></button></div>
+   <div class="segments"><button id="female">Femme</button><button id="male">Homme</button></div>
+   <div class="row"><label for="cm">Tour de poignet</label><div class="val"><input id="cm" type="number" step=".1" min="10" max="30" inputmode="decimal"><span>cm</span></div>
+   <input type="range" min="10" max="30" step=".1" id="circumference" aria-label="Régler le tour de poignet"></div>
+   <label id="toneLine">Teinte de peau<input type="color" id="skin" value="#b59384"></label>
+   <p id="wristInfo"></p><small>Gabarit indicatif exclu de l’export.</small>
+  </div>
+  <button id="backEdit" class="panel" hidden>← Retour au montage</button>
+  <div id="heatKey" hidden>Surplombs à vérifier</div>
+ </section>
+ <section class="presets" aria-label="Bibliothèque de modèles">
+  <div class="libHead">
+   <button id="presets" class="tab active"><i data-icon="squares"></i>Modèles</button>
+   <button id="mine" class="tab"><i data-icon="folder"></i>Mes créations<span id="count"></span></button>
+   <div class="grow"></div>
+   <button class="tab" id="foldShelf" title="Afficher ou masquer la liste de modèles" aria-label="Replier les modèles"><i data-icon="down"></i></button>
+   <button class="tab" id="import" title="Ouvrir un projet Rave Mass (.json)" aria-label="Ouvrir un projet"><i data-icon="open"></i><span>Ouvrir un projet</span></button>
+   <input type="file" id="file" accept=".json,application/json" hidden>
+   <div class="tools"><button aria-label="Modèles précédents" id="prev"><i data-icon="prev"></i></button><button aria-label="Modèles suivants" id="next"><i data-icon="next"></i></button></div>
+  </div>
+  <div class="shelf" id="shelf"></div>
+ </section>
+ <aside>
+  <nav class="tabs" aria-label="Outils">
+   <button id="designTab" aria-pressed="true"><i data-icon="sliders"></i><span id="designName">Base</span></button>
+   <button id="layerTab" aria-pressed="false">Motif</button>
+   <button id="colorTab"><i data-icon="palette"></i>Couleurs</button>
+   <button id="printTab"><i data-icon="printer"></i>Impression</button>
+  </nav>
+  <div class="settings">
+   <section id="layerPage" hidden>
+    <div id="layerNone"><h1>Première couche</h1><p class="hint">Ajoute une forme mère sur le bijou. Tu pourras ensuite répartir des filles sur ses répétitions.</p><button id="firstLayer" class="btn primary">Ajouter une mère</button></div>
+    <div id="inspector">
+     <div id="identity"><input type="text" id="layerName" maxlength="42" aria-label="Nom de la couche"><input type="color" id="layerColor" title="Couleur de la couche" aria-label="Couleur de la couche"></div>
+     <div id="roles" role="group" aria-label="Fabrication de la couche">
+      <button data-use="piece">Pièce intégrée</button><button data-use="join">Fusionné</button><button data-use="mask">Modificateur</button><button data-use="cut">Découpe</button><button data-use="part">Insert séparé</button>
+     </div>
+     <p id="usage" class="hint"></p>
+     <div class="inspectGroup" id="shapeSection">
+      <div class="subhead"><h2>Forme</h2><span id="shapeName"></span></div>
+      <div id="shapes" role="group" aria-label="Forme du motif"></div>
+      <div id="typePanel">
+       <label for="lettering">Texte</label><input id="lettering" type="text" maxlength="24" autocomplete="off" spellcheck="false">
+       <label for="typeface">Police</label><select id="typeface"></select>
+      </div>
+      <div id="geometry"></div>
+     </div>
+     <div id="radialGroup">
+      <label id="anchorLine">Position<select id="anchor"><option value="surface">Surface du support</option><option value="body">Corps du bijou</option><option value="envelope">Enveloppe extérieure</option><option value="inside">Depuis le bord intérieur</option><option value="through">Toute la paroi</option></select></label>
+      <div id="thickness"></div>
+      <div class="segments slope" role="group" aria-label="Profil du chanfrein" id="slope">
+      <button data-slope="straight"><svg viewBox="0 0 32 18"><path d="M1 16h6L23 2h8"/></svg>Droit</button>
+      <button data-slope="convex"><svg viewBox="0 0 32 18"><path d="M1 16h6Q7 2 23 2h8"/></svg>Convexe</button>
+      <button data-slope="concave"><svg viewBox="0 0 32 18"><path d="M1 16h6Q23 16 23 2h8"/></svg>Concave</button>
+      <button data-slope="double"><svg viewBox="0 0 32 18"><path d="M1 16h6l6-10 10-4h8"/></svg>Double</button>
+     </div>
+      <p class="hint" id="reliefHint"></p>
+      <p class="hint" id="rangeInfo"></p>
+     </div>
+     <div id="seatPanel">
+      <div class="subhead"><h2>Insert séparé</h2><span>Dos plat</span></div>
+      <div class="segments" id="insertFront" role="group" aria-label="Face visible de la pièce"><button data-front="curved">Face courbe</button><button data-front="flat">Face plane</button></div>
+      <label id="carrierRow">Creuser dans<select id="carrier"><option value="auto">Automatique</option><option value="body">Corps du bijou</option><option value="mother">Pièce mère</option></select></label>
+      <p class="hint" id="targetHint"></p>
+      <div class="segments" id="fix"><button data-fix="glue">À coller</button><button data-fix="clip">À clipser · bêta</button></div>
+      <p id="clipHint" class="hint">Deux languettes latérales. Teste un insert avant de lancer la série. Jeu par côté réglable.</p>
+      <div id="seating"></div>
+      <button class="opening" id="pierce" aria-pressed="false">Autoriser un fond sous 0,6 mm<span></span></button>
+      <p class="hint" id="pierceInfo">La profondeur peut alors traverser la paroi.</p>
+      <p class="hint" id="playInfo"></p>
+      <button class="opening" id="eject" aria-pressed="false">Trou d’extraction<span></span></button>
+      <div id="holeSize"></div>
+      <p class="hint" id="holeHint">Pour repousser l’insert depuis l’intérieur du bijou.</p>
+      <div id="seatInfo" aria-live="polite"></div>
+     </div>
+     <div class="inspectGroup">
+      <div class="subhead"><h2>Répartition</h2><span id="total"></span></div>
+      <label id="parentLine">Mère<select id="parentLayer"></select></label>
+      <div id="childLayout">
+       <div class="segments" id="placeMode" role="group" aria-label="Disposition des filles"><button data-mode="on">Sur la mère</button><button data-mode="around">Autour</button><button data-mode="between">Intercalé</button></div>
+       <p id="placeHint" class="hint"></p>
+      </div>
+      <div class="segments" id="placement"><button data-policy="all">Toutes</button><button data-policy="every">1 sur N</button><button data-policy="single">Une seule</button></div>
+      <div id="distribution"></div>
+      <div id="axialPlacement"></div>
+      <button class="opening" id="symmetry" aria-pressed="false">Symétrie axiale<span></span></button>
+      <div class="segments" id="symOptions" role="group" aria-label="Type de symétrie axiale"><button data-sym="mirror">Miroir</button><button data-sym="copy">Copie liée</button></div>
+      <p class="hint" id="symHint"></p>
+      <button class="opening" id="overlap" aria-pressed="false">Autoriser la superposition<span></span></button>
+     </div>
+     <div class="inspectGroup"><h2>Position</h2><div id="offsets"></div></div>
+    </div>
+   </section>
+   <section id="designPage">
+   <div class="section-title"><h1>Bijou</h1><div class="grow"></div><button id="help" title="Dimensions et conseils d’impression" aria-label="Dimensions et conseils d’impression"><i data-icon="info"></i></button><button id="reset" title="Réinitialiser les paramètres de ce modèle" aria-label="Réinitialiser les paramètres"><i data-icon="reset"></i></button></div>
+   <div class="types" role="group" aria-label="Type de bijou">
+    <button id="bracelet" aria-pressed="true"><i data-icon="bracelet"></i>Bracelet</button>
+    <button id="collier" aria-pressed="false"><i data-icon="collier"></i>Collier</button>
+   </div>
+   <div class="group" id="dimensions">
+    <div class="subhead"><h2>Dimensions</h2><button id="isOpen" class="opening" title="Ajouter une ouverture au bracelet" aria-pressed="false">Ouvert<span></span></button></div>
+    <div id="dims"></div>
+    <details id="passage" hidden>
+     <summary><span>Passage de la main</span><output id="handStatus" for="handSize num-d" aria-live="polite"></output></summary>
+     <div class="handInput"><label for="handSize">Tour de main</label><div class="val"><input id="handSize" type="number" min="1" step="any" inputmode="decimal" aria-describedby="handGuide"><span>mm</span></div></div>
+     <p class="hint" id="handGuide">Mesure au plus large de la main, doigts serrés et pouce replié dans la paume.</p>
+     <div class="handInput"><span>Tour intérieur</span><span id="innerSize"></span></div>
+     <p class="hint">Marge sur le tour, à titre indicatif. Vérifie le passage avec un anneau rigide de même diamètre et largeur.</p>
+    </details>
+    <div class="segments slope" role="group" aria-label="Profil du chanfrein" id="baseSlope">
+      <button data-slope="chamfer"><svg viewBox="0 0 32 18"><path d="M1 16h6L23 2h8"/></svg>Droit</button>
+      <button data-slope="round"><svg viewBox="0 0 32 18"><path d="M1 16h6Q7 2 23 2h8"/></svg>Convexe</button>
+      <button data-slope="concave"><svg viewBox="0 0 32 18"><path d="M1 16h6Q23 16 23 2h8"/></svg>Concave</button>
+      <button data-slope="double"><svg viewBox="0 0 32 18"><path d="M1 16h6l6-10 10-4h8"/></svg>Double</button>
+     </div>
+    <div id="v8base">
+<label>Structure<select id="structure"><option value="-1" disabled>Relief existant</option><option value="6">Anneau plein</option><option value="3">Maillage croisé</option><option value="4">Maillage hexagonal</option></select></label>
+<label id="rails">Bordure du maillage (mm, 0 auto)<input id="rail" type="number" min="0" step=".1"></label>
+<label id="tips">Arrondi des bouts (mm)<input type="number" id="tipRound" min="0" step=".1"></label></div>
+<p id="edgeWarning" class="hint" hidden></p>
+   </div>
+   <div class="group" id="pattern">
+    <div class="subhead" id="basePatternTitle"><h2>Motif</h2><span id="motifName"></span></div>
+    <div id="patterns" role="group" aria-label="Forme du motif"></div>
+    <div id="profile" class="segments">
+     <button id="chamfer" title="Flanc droit, facetté"><i data-icon="bevel"></i>Chanfrein</button>
+     <button id="round" title="Flanc progressif"><i data-icon="round"></i>Arrondi</button>
+    </div>
+    <p id="legacy" class="hint" hidden>Profil d’origine. Choisis une pente pour le modifier.</p>
+    <div id="repeat"></div>
+    <div id="clamp" class="notice" hidden></div>
+   </div>
+   </section>
+   <section id="colorPage" hidden>
+    <h1>Couleurs des pièces</h1>
+    <p class="hint">Sélectionne une pièce, puis une teinte. Clique sur son nuancier pour une couleur personnalisée.</p>
+    <div id="layerColors"></div><div id="partsChooser"></div>
+    <div class="palette" id="palette"></div>
+    <div class="group">
+     <div id="alternateBox">
+      <div class="subhead"><h2>Alternance</h2><button class="opening" id="alternate" aria-label="Alterner les motifs">Activer<span></span></button></div>
+      <div id="sequence"></div>
+      <p class="hint" id="example"></p>
+     </div>
+     <h2>Découpage des reliefs</h2>
+     <div class="segments"><button id="series">Par série</button><button id="each">Par motif</button></div>
+     <p id="piecesHint" class="hint"></p>
+     <p class="hint">Le 3MF contient les teintes et les pièces. Vérifie l’affectation des filaments dans le trancheur.</p>
+    </div>
+   </section>
+   <section id="printPage" hidden>
+    <h1>Position sur le plateau</h1>
+    <div id="poses">
+     <button id="flat"><i data-icon="bracelet"></i><span>À plat<small>Sur la tranche du bijou</small></span><i data-icon="check"></i></button>
+     <button id="feet"><i data-icon="feet"></i><span>Torque debout<small>Deux extrémités planes</small></span><i data-icon="check"></i></button>
+     <button id="stand"><i data-icon="stand"></i><span>Sur présentoir<small>Berceau et picots à détacher</small></span><i data-icon="check"></i></button>
+    </div>
+    <p class="hint" id="poseInfo"></p>
+    <div id="supports" hidden>
+     <h2>Présentoir</h2><div id="pinFields"></div><p class="hint" id="pinInfo"></p>
+    </div>
+    <div id="slopes">
+     <h2>Surplombs</h2>
+     <div id="angleBox"></div>
+     <button class="opening" id="heat" aria-pressed="false">Repérage en orange<span></span></button>
+     <p id="overhangInfo" class="hint"></p>
+     <p class="hint">Ce contrôle mesure seulement l’angle depuis le plateau. Il ne détecte pas les débuts de couches dans le vide. Vérifie les ailettes, les ponts et la voûte couche par couche dans le trancheur.</p>
+    </div>
+    <button class="btn primary" id="printExport"><i data-icon="download"></i>Exporter pour l’impression</button>
+   </section>
+  </div>
+  <div class="metrics">
+   <div title="Dimensions extérieures de la vue sans poignet ni modificateurs"><small><i data-icon="box"></i>Encombrement</small><span id="bounds"></span></div>
+   <div title="Volume du solide avant tranchage"><small><i data-icon="layers"></i><b id="volLabel">Volume</b></small><span id="volume"></span></div>
+  </div>
+ </aside>
+</main>
+<dialog id="outputs" aria-labelledby="exportTitle">
+ <div class="exportLayout">
+  <section class="support" aria-label="Soutenir Rave Mass">
+   <img class="portrait" src="media/atelier.webp" alt="3D Girl développe Rave Mass à côté de son imprimante 3D." width="1122" height="1402" fetchpriority="low">
+   <div class="appeal">
+    <h2>L’IA ne fait <em>pas tout.</em></h2>
+    <p>Créer Rave Mass m’a demandé beaucoup de temps… et de crédits. Merci de soutenir le projet sur Ko-fi ou de vous abonner à ma chaîne YouTube !</p>
+   </div>
+   <div class="social">
+    <a class="kofi" href="https://ko-fi.com/ers115" target="_blank" rel="noopener noreferrer">
+     <picture><source media="(prefers-reduced-motion: reduce)" srcset="media/bobine-fixe.png"><img alt="" width="50" height="50" src="media/bobine.png"></picture>
+     Soutenir sur Ko-fi
+    </a>
+    <a href="https://www.youtube.com/@ERS115-23" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="4" fill="currentColor"/><path d="M10 8v8l6-4Z" fill="#22222b"/></svg>YouTube · ERS 115</a>
+   </div>
+  </section>
+  <div class="exportOptions">
+ <div class="heading"><h2 id="exportTitle">Exporter le bijou</h2><button class="close" aria-label="Fermer" id="endExport" autofocus><i data-icon="x"></i></button></div>
+ <p class="hint" id="summary"></p>
+ <div id="flatOptions">
+ <div class="segments" id="exportMode"><button id="detached">Pièces séparées</button><button id="mounted">Assemblage</button></div>
+ <div id="individual">
+  <button class="btn" id="listSTL"><i data-icon="download"></i>Choisir un STL individuel</button>
+  <div id="variants"></div>
+ </div>
+ </div>
+ <div id="formats">
+  <button data-format="zip"><i data-icon="layers"></i><span>ZIP assemblé<small>STL en position</small></span><i data-icon="download"></i></button>
+  <button data-format="stl"><i data-icon="cube"></i><span>STL monobloc<small>Solide complet en millimètres</small></span><i data-icon="download"></i></button>
+  <button data-format="3mf"><i data-icon="layers"></i><span>3MF multicolore<small>Pièces et couleurs dans un fichier</small></span><i data-icon="download"></i></button>
+  <button data-format="kit"><i data-icon="box"></i><span>Pièces séparées · ZIP<small>Corps et un STL par variante avec sa quantité</small></span><i data-icon="download"></i></button>
+  <button data-format="plates"><i data-icon="layers"></i><span>3MF multiplateau · bêta<small>Corps puis inserts à plat en quantité complète</small></span><i data-icon="download"></i></button>
+  <button data-format="json"><i data-icon="save"></i><span>Projet modifiable · JSON<small>Pour rouvrir, partager ou créer une variante</small></span><i data-icon="download"></i></button>
+ </div>
+ <label id="bedLine">Plateau carré<select id="bed"><option>180</option><option>220</option><option>250</option><option selected>256</option><option>300</option><option>350</option></select> mm</label>
+ <div id="riskList"></div><p class="hint" id="formatInfo"></p>
+ <details id="aiHelp"><summary>Créer une variante avec une IA</summary><p>Joins le projet JSON à ta demande. Essaie « Garde les dimensions et les identifiants des couches, change la répartition des motifs et renvoie le JSON complet. » Rouvre le fichier dans Rave Mass et vérifie le résultat avant impression.</p></details>
+ <p id="exportStatus" aria-live="polite" role="status"></p>
+  </div>
+  <section class="support contribute" aria-label="Contribuer à Rave Mass">
+   <img class="portrait" src="media/collectif.webp" alt="Un créateur montre son collier à écailles sur un serpent à 3D Girl. Sur le bureau, un autre collier est relié à un prototype Arduino." width="896" height="1120" fetchpriority="low">
+   <div class="appeal">
+    <h2>Et toi, tu ajouterais <em>quoi ?</em></h2>
+    <p>J’aimerais faire pulser mes bijoux au rythme des basses avec des LED et un Arduino. Lui, il imagine un présentoir serpent.</p>
+    <p>Un dessin, un modèle, du code ? Viens faire évoluer Rave Mass, avec ou sans IA !</p>
+   </div>
+   <div class="social">
+    <a id="githubLink" href="https://github.com/da23real" target="_blank" rel="noopener noreferrer" title="Profil GitHub de da23real"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18"/></svg><span>GitHub · da23real</span></a>
+    <a class="discord" href="https://discord.gg/yuyNPKDZv" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 11c0 5-4 8-9 8l-7 2 1-4c-2-1-3-3-3-6a9 8 0 1 1 18 0Z"/><path d="M7 11h2m2 0h2m2 0h2"/></svg>Discord ERS115</a>
+   </div>
+  </section>
+ </div>
+</dialog>
+<dialog id="modal"><form id="form">
+ <div class="heading"><h2 id="modalTitle"></h2><button type="button" class="close" id="close" aria-label="Fermer"><i data-icon="x"></i></button></div>
+ <div id="body"></div>
+ <div class="actions"><button type="button" class="btn" id="cancel">Annuler</button><button id="ok" type="submit" class="btn primary"></button></div>
+</form></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="app.mjs"></script>
+<dialog id="riskHelp"><form method="dialog"><h2 id="riskTitle"></h2><p id="riskDetail"></p><label><input id="skipRisk" type="checkbox"> Ne plus afficher ce message</label><button class="btn">Compris</button></form></dialog></body></html>
