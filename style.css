@@ -122,13 +122,15 @@ aside{grid-area:aside;display:flex;flex-direction:column;background:#19191d;bord
 .row{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 16px;row-gap:clamp(3px,.64vh,8px);align-items:center;gap:clamp(3px,.64vh,8px) 0}
 .row+.row:not([hidden]){margin-top:calc(var(--space)*.73)}
 .row>label{font-size:.9rem;letter-spacing:-.005em;color:#e2e2e8;font-weight:500;cursor:text}
-.val{display:flex;align-items:center;justify-content:center;border-radius:7px;height:clamp(29px,3.55vh,34px);width:88px;border:1px solid #3b3b44;background:#24242a;gap:7px;font-size:.878rem;font-weight:650}
+.val{display:flex;align-items:center;justify-content:center;border-radius:10px;height:clamp(29px,3.55vh,34px);width:88px;border:1px solid #4a4a56;background:#202028;gap:7px;font-size:.878rem;font-weight:650;transition:border-color .15s,background .15s}
 .val:focus-within{border-color:var(--accent)}
+.val:hover{border-color:#646472;background:#262630}
 .val input{width:40px;line-height:1;height:100%;text-align:right;font-size:.88rem;font-weight:600;font-variant-numeric:tabular-nums;appearance:textfield}
 .val input:only-child{text-align:center;width:100%}
 .val input::-webkit-inner-spin-button,.val input::-webkit-outer-spin-button{appearance:none;margin:0}
 .val span{color:var(--muted);font-size:.8rem;font-weight:400}
-input[type=range]{appearance:none;grid-column:span 2;width:100%;height:17px;margin:0;cursor:pointer;--bar:linear-gradient(to right,var(--accent) 0%,var(--accent) var(--fill),#404049 var(--fill),#404049 100%);background:var(--bar) center/100% 4px no-repeat;border-radius:10px}
+input[type=range]{appearance:none;grid-column:span 2;width:100%;height:19px;margin:0;cursor:pointer;--bar:linear-gradient(to right,var(--accent) 0%,var(--accent) var(--fill),#404049 var(--fill),#404049 100%);background:var(--bar) center/calc(100% - 12px) 6px no-repeat;border:1px solid #4a4a56;border-radius:999px;transition:border-color .15s}
+input[type=range]:hover,input[type=range]:focus-visible{border-color:#646472}
 input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;background:var(--accent);border-radius:50%;box-shadow:0 1px 3px #0002}
 input[type=range]::-moz-range-thumb{background:var(--accent);width:14px;height:14px;border:0;border-radius:50%}
 input[type=range]:hover::-webkit-slider-thumb,input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px #ff61ae22;background:var(--hot)}
@@ -475,6 +477,54 @@ dialog::backdrop{background:#08080ca8;backdrop-filter:blur(3px)}
 #v8base input{max-width:76px}#v8base select,#v8base input{background:#24232e;color:inherit;border:1px solid #494554;padding:6px;border-radius:6px}
 #riskHelp{width:min(380px,94vw);max-height:92dvh;overflow:auto;background:#18171e;color:white;padding:18px;border:1px solid #474353;border-radius:16px}
 #riskHelp::backdrop{background:#090911ab}#riskHelp h2{margin-bottom:10px}#riskHelp p{line-height:1.45;font-size:14px}
+#riskFacts{display:grid;gap:6px;margin:8px 0 10px;padding:10px 12px;border:1px solid #4b4758;border-radius:10px;background:#121118;font-size:12.5px;line-height:1.45;color:#d9d6e6}
+#riskFacts b{color:#ff8cc0;font-weight:700}
+#riskFacts .riskWarn{color:#ffb358}
+#riskFacts .riskDanger{color:#ff646f}
+.macro .subhead h2{color:#a8ffd2}
+.macro{border-color:#2c6b4a}
+.macro .opening[aria-pressed=true] span{background:#39d98a}
+.macro .opening[aria-pressed=true] span:after{background:#0e2e20}
+.macro .adjust input[type=range]{--bar:linear-gradient(to right,#39d98a 0%,#39d98a var(--fill),#404049 var(--fill),#404049 100%)}
+.macro .adjust input[type=range]::-webkit-slider-thumb{background:#39d98a}
+.macro .adjust input[type=range]::-moz-range-thumb{background:#39d98a}
+.macro .adjust label{color:#c9f7df}
+.macroButton{border-color:#2f8a5f;background:#173d2d;color:#a8ffd2;margin-top:12px;width:100%}
+.macroButton:hover{background:#1d4e39;border-color:#39d98a}
 #riskList button{width:100%;text-align:left;padding:7px;white-space:normal;height:auto}#riskList{max-height:28vh;overflow:auto}
 
 #riskSummary{max-height:14vh;overflow:auto}#riskSummary button{font-size:12px;display:block;text-align:left;white-space:normal;height:auto;padding:5px;width:100%}
+
+#v8base .row label{display:block;margin:0;font-size:12px}
+#v8base .val input{border:0;background:transparent;padding:0}
+#v8base input[type=range]{max-width:none;padding:0;border:none}
+#layerPage #placeMode{display:grid;grid-template-columns:1fr 1fr}
+#macroPanel{--hot:#49df9f}
+#macroFields .numeric input,#waveLabel select,#macroOn{color:#61e5aa}
+#waveLabel:not([hidden]){display:flex;align-items:center;justify-content:space-between;margin:9px 0}
+#macroFields input[type=range]{background:linear-gradient(to right,#39d98a var(--fill),#404049 var(--fill))}
+#macroFields .adjust label{font-size:11px}
+
+#layerAlert:not([hidden]){overflow:auto;max-height:85px}#waveTarget{background:#24232e;border:1px solid #37604c;padding:5px;border-radius:6px}
+
+#pocketDialog{width:min(540px,96vw);max-height:94dvh;padding:18px 20px;overflow:auto;background:#18171f;color:#f7f5fb;border:1px solid #494753;border-radius:16px;box-shadow:0 12px 50px #0008;font-size:13px;line-height:1.4}
+#pocketDialog::backdrop{background:#090911c2}
+#pocketDialog h2{font-size:19px;margin:0 0 7px}
+#pocketDialog p{margin:6px 0}
+#pocketDialog small{color:#c2bdce;font-size:11px;display:block}
+#pocketDialog #partReport{max-height:50px;overflow:auto}
+#pocketDialog [hidden]{display:none!important}
+#pocketDialog select,#pocketDialog input{display:block;width:100%;min-width:0;background:#292733;color:#fff;border:1px solid #504d59;padding:5px;border-radius:6px;height:31px;font-size:13px}
+#pocketDialog .pocketRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0 5px}
+#pocketDialog .segments{display:flex;flex:none}
+#pocketDialog .segments button{padding:5px 12px}
+#pocketDialog .segments [aria-pressed=true]{color:#ff70ae;background:#512e42}
+#pocketDialog label{display:grid;gap:4px;flex:1;font-size:12px;min-width:0}
+#pocketDialog .btn{width:100%;margin-top:6px;height:auto;min-height:33px;padding:7px;white-space:normal}
+#pocketDialog button:disabled{opacity:.42}
+#pocketDialog #pocketMap{position:static;pointer-events:none;display:block;width:100%;height:auto;max-height:23vh;object-fit:contain;background:#101018;border-radius:8px}
+#pocketLegend{padding:5px 0 0}
+#pocketMessage,#pocketTotals{color:#ffc18a}
+#pocketControls{padding-top:2px;border-top:1px solid #403d49;margin-top:8px}
+#pocketDialog #pocketEdit{color:#cec9d8;background:none;border-color:transparent}
+#pocketDialog #flareApply{background:#ff61a7;color:#20111b;font-weight:700}

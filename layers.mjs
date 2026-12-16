@@ -5,11 +5,12 @@ import {finish,combine} from './mesh.mjs'
 import {plateau,printableRelief} from './geometry.mjs'
 export const shapes={hex:'Hexagone',disk:'Rond',diamond:'Losange',star:'Étoile',triangle:'Triangle',block:'Rectangle',oval:'Ellipse',poly:'Polygone',spiral:'Spirale',rotor:'Turbine',wave:'Onde audio',bloom:'Rosace',gear:'Engrenage',text:'Texte'}
 export const uses={piece:'Indépendant',join:'Fusionné',mask:'Modificateur',part:'Insert séparé',cut:'Découpe'}
-export const blank={carrier:'auto',pierce:false,fix:'glue',catchDepth:.15,name:'Hexagones',kind:'hex',parent:null,onBase:false,disposition:'around',fraction:50,symmetry:'none',enabled:true,color:'#f75fa6',use:'join',anchor:'surface',start:0,overlap:false,n:10,size:14,h:3,ratio:1,sides:6,spin:0,phase:0,axial:0,radial:0,bevel:.65,policy:'all',stride:2,first:1,count:1,distance:0,angle:0,seat:1,play:.2,slope:'straight',front:'curved',eject:false,bore:2,bottomGap:0,text:'RAVE',font:'bold',tracking:1}
+export const blank={carrier:'auto',pierce:false,fix:'glue',catchDepth:.15,name:'Hexagones',kind:'hex',parent:null,onBase:false,disposition:'around',fraction:50,symmetry:'none',enabled:true,color:'#f75fa6',use:'join',anchor:'surface',start:0,overlap:false,n:10,size:14,h:3,ratio:1,sides:6,spin:0,phase:0,axial:0,radial:0,bevel:.65,bevelBottom:0,policy:'all',stride:2,first:1,count:1,distance:0,angle:0,seat:1,play:.2,slope:'straight',front:'curved',eject:false,bore:2,bottomGap:0,text:'RAVE',font:'bold',italic:false,tracking:1,macroOn:false,macroSteps:4,macroDistance:2,macroSpread:0,macroSize:0,macroRelief:0,macroRotation:0,macroAxial:0,macroWave:0,macroWaveLength:4,macroIrregularity:0,macroSeed:1,expert:false}
 export const ranges={catchDepth:[.05,.35,.05],
  fraction:[0,100,1],start:[0,50,.01],n:[1,80,1],size:[1,70,.01],h:[0,30,.01],ratio:[.15,3,.05],sides:[3,32,1],
- spin:[-180,180,1],phase:[-180,180,.5],axial:[-80,80,.01],radial:[-15,30,.01],bevel:[0,5,.01],
- stride:[2,80,1],first:[1,512,1],count:[1,32,1],distance:[0,65,.01],angle:[-180,180,1],seat:[0,12,.1],play:[0,1.5,.05],bottomGap:[0,1,.05],bore:[.4,10,.1],tracking:[.1,10,.1]
+ spin:[-180,180,1],phase:[-180,180,.5],axial:[-80,80,.01],radial:[-15,30,.01],bevel:[0,35,.01],bevelBottom:[0,5,.01],
+ stride:[2,80,1],first:[1,512,1],count:[1,32,1],distance:[0,5000,.01],angle:[-180,180,1],seat:[0,12,.1],play:[0,1.5,.05],bottomGap:[0,1,.05],bore:[.4,10,.1],tracking:[.1,10,.1]
+ ,macroSteps:[1,32,1],macroDistance:[-5000,5000,.01],macroSpread:[-5000,5000,.01],macroSize:[-70,70,.01],macroRelief:[-30,30,.01],macroRotation:[-90,90,.5],macroAxial:[-80,80,.01],macroWave:[0,80,.01],macroWaveLength:[1,16,.5],macroIrregularity:[0,100,1],macroSeed:[1,9999,1]
 }
 export const isValidColor=c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c)
 const TAU=Math.PI*2, deg=Math.PI/180
@@ -21,8 +22,20 @@ export function normalizeLayers(input){
   if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,48}$/.test(id)||ids.has(id))throw Error('Identifiant de couche incorrect.')
   ids.add(id)
   const a={...blank,id}
+  if(Object.keys(ranges).some(k=>typeof raw[k]==='number'&&(!Number.isFinite(raw[k])||Math.abs(raw[k])>1e8)))throw Error('Précision insuffisante pour ces dimensions.')
+  const expert=raw.expert===true
+  const discrete={n:[1,512],count:[1,512],macroSteps:[1,512],first:[1,512],stride:[1,512],sides:[3,512],macroSeed:[1,2147483647]}
+  const signed=['phase','spin','axial','radial','angle','macroDistance','macroSpread','macroSize','macroRelief','macroRotation','macroAxial']
   for(const key in ranges){
-   const [min,max,step]=ranges[key]
+   let [min,max,step]=ranges[key]
+   if(expert){
+    if(discrete[key])[min,max]=discrete[key]
+    else {
+     min=signed.includes(key)?-Infinity:['size','ratio','macroWaveLength'].includes(key)?.001:0
+     max=key==='fraction'||key==='macroIrregularity'?100:Infinity
+     step=.001
+    }
+   }
    if(Number.isFinite(raw[key]))a[key]=+Math.max(min,Math.min(max,Math.round(raw[key]/step)*step)).toFixed(3)
   }
   if(raw.parent!=null)a.parent=raw.parent
@@ -32,13 +45,14 @@ export function normalizeLayers(input){
   if(typeof raw.kind==='string'&&Object.hasOwn(shapes,raw.kind))a.kind=raw.kind
   if(typeof raw.use==='string'&&Object.hasOwn(uses,raw.use))a.use=raw.use
   if(['all','every','single'].includes(raw.policy))a.policy=raw.policy
-  if(['on','around','between'].includes(raw.disposition))a.disposition=raw.disposition
+  if(['on','around','between','sides'].includes(raw.disposition))a.disposition=raw.disposition
   if(['mirror','copy'].includes(raw.symmetry))a.symmetry=raw.symmetry
   if(typeof raw.slope==='string'&&Object.hasOwn(profiles,raw.slope))a.slope=raw.slope
-  if(typeof raw.font==='string'&&Object.hasOwn(fonts,raw.font))a.font=raw.font
+  if(typeof raw.font==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(raw.font)&&(Object.hasOwn(fonts,raw.font)||raw.font.startsWith('local_')))a.font=raw.font
+  a.italic=raw.italic===true
   if(typeof raw.text==='string'&&raw.text.trim()){
    const t=raw.text.normalize('NFC').trim().slice(0,24)
-   if(!validText(t,a.font))throw Error('Le texte contient un caractère indisponible dans cette police.')
+   if(Object.hasOwn(fonts,a.font)&&!validText(t,a.font))throw Error('Le texte contient un caractère indisponible dans cette police.')
    a.text=t
   }
   if(['body','mother'].includes(raw.carrier))a.carrier=raw.carrier
@@ -46,8 +60,11 @@ export function normalizeLayers(input){
   if(raw.fix==='clip')a.fix='clip'
   a.eject=raw.eject===true
   if(raw.front==='flat'||(!raw.front&&a.use==='part'))a.front='flat'
-  if(a.use!=='part')a.h=Math.max(.2,a.h)
+  if(a.use!=='part')a.h=Math.max(expert?.05:.2,a.h)
   a.enabled=raw.enabled!==false
+  a.macroOn=raw.macroOn===true
+  a.expert=expert
+  a.waveTarget=['size','h','axial'].includes(raw.waveTarget)?raw.waveTarget:'axial'
   a.overlap=raw.overlap===true
   if(['inside','through','surface','body','envelope'].includes(raw.anchor))a.anchor=raw.anchor
   return a
@@ -90,24 +107,86 @@ export function path(a){
 export function contours(a){
  return a.glyph?.polys||(a.kind==='text'?wordContours(a):[path(a)])
 }
-export function stamp(a,height,extra=0,cutter=false){
- if(a.kind==='text'||organic.includes(a.kind)||extra>0)return detailStamp(a,contours(a),height,extra,cutter)
- let contour=path(a)
- const n=contour.length,verts=[],faces=[]
- const bevel=cutter||a.use==='mask'?0:Math.min(height*.83,a.bevel,a.size*.22*Math.min(1,a.ratio))
- const rows=bevel>0?[[0,1],[height-bevel,1],...steps(a.slope).map(t=>[height-bevel*(1-t),1-2*bevel*ramp(a.slope,t)/a.size])]:[[0,1],[height,1]]
- for(const [z,k]of rows)for(const [x,y]of contour)verts.push([x*k,y*k,z,1])
- for(let row=1;row<rows.length;row++)for(let j=0;j<n;j++){
+export function stamp(a,height,extra=0,cutter=false,options={}){
+ if(a.kind==='text'||organic.includes(a.kind)||extra>0)return detailStamp(a,contours(a),height,extra,cutter,options)
+ const contour=path(a),n=contour.length,verts=[],faces=[]
+ const simple=['hex','disk','diamond','triangle','block','oval','poly'].includes(a.kind)
+ const surface=Math.max(0,Math.min(height,Number(options.surface)||0))
+ const topLimit=Math.max(.001,height-surface)
+ const rawTop=cutter||a.use==='mask'?0:Math.max(0,Number(a.bevel)||0)
+ const rawBottom=cutter||a.use==='mask'?0:Math.max(0,Number(options.bottomBevel)||0)
+ const rows=[]
+ let topBevel=0,bottomBevel=0
+ if(a.use==='part'){
+  // Insert séparé : chanfrein bas et chanfrein haut indépendants.
+  bottomBevel=Math.min(height*.45,rawBottom,a.size*.48)
+  if(bottomBevel>0){
+   rows.push([0,1-2*bottomBevel/a.size])
+   for(const t of steps(a.slope))rows.push([bottomBevel*t,1-2*bottomBevel*(1-ramp(a.slope,t))/a.size])
+  }else rows.push([0,1])
+  topBevel=Math.min(height-bottomBevel,rawTop,simple?a.size*.5:a.size*.22*Math.min(1,a.ratio))
+  if(topBevel>0){
+   const start=Math.max(bottomBevel,height-topBevel)
+   rows.push([start,1])
+   for(const t of steps(a.slope))rows.push([start+(height-start)*t,1-2*topBevel*ramp(a.slope,t)/a.size])
+  }else rows.push([height,1])
+ }else if(surface>1e-6&&!['cut','mask'].includes(a.use)){
+  // Pièce intégrée et fusionnée : le chanfrein part de la surface du support
+  // extérieur jusqu'au sommet. Une forme simple peut finir en pointe.
+  rows.push([0,1],[surface,1])
+  topBevel=Math.min(rawTop,simple?a.size*.5:a.size*.22*Math.min(1,a.ratio))
+  if(topBevel>0){
+   for(const t of steps(a.slope)){
+    const k=1-2*topBevel*ramp(a.slope,t)/a.size
+    rows.push([surface+topLimit*t,Math.max(simple?0:.015,k)])
+   }
+  }else rows.push([height,1])
+ }else{
+  topBevel=rawTop>0?Math.min(height*.83,rawTop,a.size*.22*Math.min(1,a.ratio)):0
+  if(cutter||a.use==='mask')topBevel=0
+  rows.push([0,1])
+  if(topBevel>0){
+   rows.push([height-topBevel,1])
+   for(const t of steps(a.slope))rows.push([height-topBevel*(1-t),1-2*topBevel*ramp(a.slope,t)/a.size])
+  }else rows.push([height,1])
+ }
+ const clean=[]
+ for(const [z,k0]of rows){
+  const zz=Math.max(0,Math.min(height,z)),k=Math.max(0,k0)
+  if(clean.length&&Math.abs(clean[clean.length-1][0]-zz)<1e-6&&Math.abs(clean[clean.length-1][1]-k)<1e-6)continue
+  if(!clean.length&&Math.abs(zz)>1e-6)clean.push([0,k])
+  clean.push([zz,k])
+ }
+ let apex=null
+ if(clean.length>1&&clean[clean.length-1][1]<=1e-4){apex=clean.pop()}
+ for(const [z,k]of clean)for(const [x,y]of contour)verts.push([x*k,y*k,z,1])
+ for(let row=1;row<clean.length;row++)for(let j=0;j<n;j++){
   const i=(row-1)*n+j,k=(row-1)*n+(j+1)%n
   faces.push([i,k,k+n],[i,k+n,i+n])
  }
- const end=verts.length-n
- verts.push([0,0,0,.8],[0,0,height,1])
+ const last=verts.length-n
+ const bottomCenter=verts.length
+ verts.push([0,0,0,.8])
  for(let j=0;j<n;j++){
   const k=(j+1)%n
-  faces.push([end+n,k,j],[end+n+1,end+j,end+k])
+  faces.push([bottomCenter,k,j])
  }
- return finish(verts,faces,{actualBevel:bevel})
+ if(apex){
+  const top=verts.length
+  verts.push([0,0,apex[0],1])
+  for(let j=0;j<n;j++){
+   const k=(j+1)%n
+   faces.push([top,last+j,last+k])
+  }
+ }else{
+  const top=verts.length
+  verts.push([0,0,height,1])
+  for(let j=0;j<n;j++){
+   const k=(j+1)%n
+   faces.push([top,last+j,last+k])
+  }
+ }
+ return finish(verts,faces,{actualBevel:topBevel,actualBevelBottom:bottomBevel})
 }
 // The rotated basis for a mirrored row reverses its local X. Reverse the
 // artwork as well so the reflection is axial for a chiral insert or glyph.
@@ -171,7 +250,8 @@ export function reliefLimit(p,a){
  if(!['piece','join'].includes(a.use)||a.anchor==='through')return 30
  const proj=outline(path(a),a.spin).map(pt=>pt[1])
  const span=Math.min(p.w,Math.max(...proj)-Math.min(...proj))
- const run=span/2/Math.tan(p.angle*deg)
+ const fraction=Math.min(1,2*a.bevel/a.size)
+ const run=span*.5*fraction/Math.tan(p.angle*deg)
  const embedded=a.anchor==='inside'?Math.max(0,p.t-a.start):Math.max(0,-a.radial)
  return Math.max(.2,Math.min(30,Math.floor((run+embedded)*100)/100))
 }
@@ -181,6 +261,7 @@ export function radialLimits(p,a){
  return {start:[0,p.t],radial:radial.map(x=>+x.toFixed(2))}
 }
 export function supported(p,a){
+ if(a.expert)return {...a}
  const result={...a}
  for(const [key,[lo,hi]] of Object.entries(radialLimits(p,a)))result[key]=Math.max(lo,Math.min(hi,a[key]))
  return result
@@ -217,38 +298,56 @@ export function resolve(main,geometry=true){
   const role=7+i,items=[],group={a,items,role,level:parent?parent.level+1:0,sources:parent?.items.length||0}
   groups.push(group);map.set(a.id,group)
   if(!a.enabled||error)continue
+  if(a.kind==='text'&&!Object.hasOwn(fonts,a.font)){
+   error=a.name+' · Police locale absente. Réimporte le fichier ou choisis une autre police.'
+   continue
+  }
   if(adjusted)warnings.push(a.name+' · position radiale ramenée au contact du support.')
   let unbacked=0,flatInvalid=false
   const word=a.kind==='text'&&a.use==='part'?lettering(a):null
   const cutIssues=new Set()
   let floor=Infinity,minInsert=Infinity,boreMax=Infinity,actualBevel=Infinity
   const limit=reliefLimit(p,a)
-  if(a.h>limit+.001)warnings.push(a.name+' · relief trop long pour la pente choisie. Vise '+limit.toLocaleString('fr-FR')+' mm ou imprime à plat.')
   if(parent?.a?.use==='part'&&parent.a.kind==='text'&&a.disposition!=='between'&&a.carrier!=='body')cutIssues.add('Place les filles sur le bijou ou entre les textes à plat.')
   if(word&&a.tracking<=2*a.play&&a.seat>0)cutIssues.add('Espace les lettres de plus de deux fois le jeu par côté.')
   if(a.use==='part'&&a.seat<=a.bottomGap&&a.seat>0)cutIssues.add('Le jeu au fond doit rester inférieur à la profondeur.')
   if(a.use==='part'&&a.seat===0&&a.h<.2)cutIssues.add('Prévois au moins 0,2 mm pour la pièce à coller.')
   if(a.use==='part'&&a.seat===0&&a.eject)cutIssues.add('Ajoute un logement pour le trou d’extraction.')
   const indices=new Map()
-  function place(s,y,host,reference=host){
+  function place(s,y,host,reference=host,allowMirror=true,axis=0){
    const reflected=reference?.reflected||false,row=reference?.row||''
-   emit(s,y,host,reflected,row)
-   if(a.symmetry!=='none'&&Math.abs(y)>.00001)
-    emit(s,-y,host,a.symmetry==='mirror'?!reflected:reflected,row+'/'+a.id)
+   
+   if(a.macroOn&&(a.parent||a.onBase)){
+    const count=Math.max(1,Math.min(512,Math.round(a.macroSteps)))
+    for(let k=0;k<count&&!error;k++){
+     const v=macroVariant(a,k,0,p)
+     const offset=v.distance-a.distance
+     const ss=s+v.macroOffsetS+offset*Math.cos(axis),yy=y+(reference?.reflected?-1:1)*(v.macroOffsetY+offset*Math.sin(axis)),rowk=row+'#'+k
+     emit(ss,yy,host,reflected,rowk,v)
+     if(allowMirror&&a.symmetry!=='none'&&Math.abs(yy)>.00001)
+      emit(ss,-yy,host,a.symmetry==='mirror'?!reflected:reflected,rowk+'/'+a.id,v)
+    }
+    return
+   }
+   emit(s,y,host,reflected,row,a)
+   if(allowMirror&&a.symmetry!=='none'&&Math.abs(y)>.00001)
+    emit(s,-y,host,a.symmetry==='mirror'?!reflected:reflected,row+'/'+a.id,a)
   }
-  function emit(s,y,host,reflected,row){
+  function emit(s,y,host,reflected,row,variant=a){
    if(error)return
+   if(variant.size*Math.max(1,variant.ratio)>Math.max(2000,L*4)){error='Contour trop grand pour la résolution du maillage.';return}
    if(++total>512){error='Plus de 512 occurrences. Réduis les répétitions ou la répartition des filles.';return}
    s=p.open?s:shift(s,L)
-   const spin=reflected?180-a.spin:a.spin
-   const info={s,y,reflected,row,spin,index:items.length}
+   const spin=reflected?180-variant.spin:variant.spin
+   const info={s,y,reflected,row,spin,footprint:a.macroOn?outline(path(variant),variant.spin):null,index:items.length}
    if(!geometry){items.push(info);return}
-   if(word){
-    const c=Math.cos(a.spin*deg),d=Math.sin(a.spin*deg)
-    const letters=word.map(glyph=>make({...a,glyph},s+c*glyph.x,y+(reflected?-1:1)*d*glyph.x)).filter(Boolean)
-    if(letters.length)items.push({...info,letters,mesh:combine(letters.map(t=>t.mesh),{role}),use:a.use,host})
+   const av=variant
+   if(av.kind==='text'&&av.use==='part'){
+    const glyphs=lettering(av),c=Math.cos(av.spin*deg),d=Math.sin(av.spin*deg)
+    const letters=glyphs.map(glyph=>make({...av,glyph},s+c*glyph.x,y+(reflected?-1:1)*d*glyph.x)).filter(Boolean)
+    if(letters.length)items.push({...info,letters,mesh:combine(letters.map(t=>t.mesh),{role}),use:av.use,host})
    }else{
-    const piece=make(a,s,y)
+    const piece=make(av,s,y)
     if(piece)items.push(piece)
    }
    function make(a,s,y){
@@ -275,7 +374,7 @@ export function resolve(main,geometry=true){
     if(insert){
      const available=Math.max(0,radius-back)
      group.available=Math.min(group.available??Infinity,available)
-     if(!a.pierce&&a.seat>available-.6+1e-6&&a.seat>0){
+     if(!a.pierce&&!a.expert&&a.seat>available-.6+1e-6&&a.seat>0){
       const safe=Math.max(0,Math.floor((available-.6)*10+1e-6)/10)
       warningsOnce('Profondeur limitée pour conserver le fond. Active le mode traversant pour aller plus loin.')
       a={...a,seat:safe}
@@ -320,11 +419,16 @@ export function resolve(main,geometry=true){
     }
     o.origin=plus(o.origin,o.normal,low)
     const clipped=insert&&a.fix==='clip'&&!cutIssues.size
-    const height=high-low,cacheKey=String(clipped)+'_'+a.id+'_'+(a.glyph?.char||'')+'_'+reflected+'_'+height.toFixed(5)+'_'+flat+'_'+high.toFixed(4)
+    const height=high-low
+    // Une pièce intégrée ou fusionnée part de la surface réelle du support
+    // extérieur (ou de la mère) jusqu'au sommet. Un insert séparé garde ses
+    // deux chanfreins indépendants, bas et haut.
+    const surfaceZ=!flat&&!skin&&!sub?Math.max(0,Math.min(height,radius-low)):0
+    const cacheKey=[clipped,a.id,a.glyph?.char||'',reflected,height.toFixed(5),flat,high.toFixed(4),surfaceZ.toFixed(5),a.kind,a.size,a.ratio,a.sides,a.spin,a.bevel,a.bevelBottom,a.slope,a.front,a.text,a.font,a.italic,a.tracking,radius.toFixed(4)].join('_')
     if(!stamps.has(cacheKey)){
      let local
      try{
-      local=stamp(flush||sub?{...a,bevel:0}:a,height)
+      local=stamp(flush||sub?{...a,bevel:0,bevelBottom:0}:a,height,0,false,{surface:surfaceZ,bottomBevel:insert&&!flush&&!sub?Math.max(0,Number(a.bevelBottom)||0):0})
       if(a.use==='part'&&a.front==='curved')local=curvedFront(local,a.spin,high,low)
       if(clipped)local=withTabs(local,a)
      }catch{error='Contour trop fin. Agrandis la forme ou réduis son chanfrein.';return}
@@ -392,7 +496,7 @@ export function resolve(main,geometry=true){
   }
   function warningsOnce(msg){const t=a.name+' · '+msg;if(!warnings.includes(t))warnings.push(t)}
   if(parent){
-   const parents=parent.items,between=a.disposition==='between',around=a.disposition==='around'
+   const parents=parent.items,between=a.disposition==='between',around=a.disposition==='around',sides=a.disposition==='sides'
    const next=between?successors(parents,p.open):null
    group.sources=0
    for(const h of parents){
@@ -403,7 +507,12 @@ export function resolve(main,geometry=true){
     if(a.policy==='single'&&j!==a.first-1)continue
     if(a.policy==='every'&&(j<a.first-1||(j-a.first+1)%a.stride))continue
     const direction=h.reflected?-1:1
-    if(between){
+    if(sides){
+     for(const sign of [-1,1]){
+      const t=a.angle*deg+(sign<0?Math.PI:0)
+      place(h.s+a.phase*deg*R+a.distance*Math.cos(t),h.y+direction*(a.axial+a.distance*Math.sin(t)),h,h,true,t)
+     }
+    }else if(between){
      const other=next.get(h),f=a.fraction/100
      const span=p.open?other.s-h.s:shift(other.s-h.s,L)
      place(h.s+span*f,h.y+(other.y-h.y)*f+direction*a.axial,null,h)
@@ -411,7 +520,7 @@ export function resolve(main,geometry=true){
      const count=around?a.count:1,distance=around?a.distance:0
      for(let k=0;k<count;k++){
       const t=a.angle*deg+TAU*k/count
-      place(h.s+a.phase*deg*R+distance*Math.cos(t),h.y+direction*(a.axial+distance*Math.sin(t)),h)
+      place(h.s+a.phase*deg*R+distance*Math.cos(t),h.y+direction*(a.axial+distance*Math.sin(t)),h,h,true,t)
      }
     }
    }
@@ -421,6 +530,7 @@ export function resolve(main,geometry=true){
   }else{
    for(let j=0;j<a.n;j++)place((j+.5)*L/a.n+a.phase*deg*R,a.axial,null)
   }
+  if(a.h>limit+.001&&items.some(t=>!t.mount))warnings.push(a.name+' · pente insuffisante. Relief conseillé ≤ '+limit.toLocaleString('fr-FR')+' mm.')
   const status=constraints(p,L,items,outline(path(a),a.spin),a.overlap)
   if(geometry&&a.use==='part'&&items.length){
    const all=items.flatMap(t=>t.letters||[t])
@@ -443,10 +553,10 @@ export function resolve(main,geometry=true){
   if(!geometry)continue
   if(unbacked)warnings.push(a.name+' · '+unbacked+' centre(s) sans appui. Vérifie le placement.')
 
-  if(a.use!=='mask'&&items.some(t=>t.mesh.min[2]<-.001))
+  if(!['mask','part'].includes(a.use)&&items.some(t=>!t.mount&&t.mesh.min[2]<-.001))
    warnings.push(a.name+' · dépasse sous le plateau. Vérifie la pose dans le trancheur.')
  }
- const first=groups.find(g=>g.outside||g.crowded||g.flatInvalid||g.problem)
+ const first=groups.find(g=>g.problem||(!g.a.expert&&(g.outside||g.crowded||g.flatInvalid)))
  const issue=first&&(first.problem||first.a.name+' · '+(first.outside?'Hors de la largeur ou de l’ouverture.':first.crowded?'Les répétitions se superposent.':'Le fond plat dépasse du support. Augmente la profondeur ou réduis la taille.'))
  return {groups,warnings,error,L,issue}
 }
@@ -458,7 +568,7 @@ export function joinedPreview(main,resolved,mask=true){
 
 // Base edits never rewrite the design. Explicit, undoable fit only.
 export function fitLayers(p){
- const layers=structuredClone(p.layers)
+ const layers=structuredClone(p.layers).map(a=>({...a,expert:false}))
  for(const a of layers){
   const fails=()=>{const group=resolve({p:{...p,layers}},false).groups.find(g=>g.a.id===a.id);return group.outside||group.crowded}
   if(!fails())continue
@@ -490,7 +600,7 @@ export function printRisks(main,layout){
   const counts=[[],[],[],[]]
   for(const [index,t] of items.entries()){
    if(!t.o||t.mount)continue
-   const outline=contours(a).flat(),points=[[0,0]]
+   const outline=contours(t.a||a).flat(),points=[[0,0]]
    for(let j=0;j<outline.length;j+=Math.ceil(outline.length/12)){
     const [x,y]=outline[j]
     points.push([.9*x,.9*y])
@@ -518,4 +628,55 @@ export function printRisks(main,layout){
   counts.forEach((ids,k)=>{if(ids.length)results.push({k,a,ids,total:items.length})})
  }
  return results
+}
+function stableNoise(seed,j,k){
+ const x=Math.sin(seed*12.9898+j*78.233+k*37.719+1.618)*43758.5453
+ return (x-Math.floor(x))*2-1
+}
+// Onde sinusoïdale déterministe : la même graine redonne exactement la même
+// irrégularité à chaque calcul, au chargement et à l'export.
+export function macroWave(a,j=0,k=0){
+ const irr=a.macroIrregularity/100
+ return Math.sin(TAU*k/Math.max(1,a.macroWaveLength))*(1-irr*.5)+stableNoise(a.macroSeed,0,k)*irr
+}
+const bounded=(key,x,expert=false)=>{
+ if(expert)return +Math.max(key==='size'?.001:-Infinity,x).toFixed(3)
+ const [lo,hi,step]=ranges[key]
+ return +Math.max(lo,Math.min(hi,Math.round(x/step)*step)).toFixed(3)
+}
+export function macroLimits(p,a){
+ const L=ringLength(p),steps=Math.max(1,Math.round(a.macroSteps)||1),span=Math.max(1,steps-1)
+ const initial=Math.max(12,Math.ceil(L/span*100)/100)
+ const spread=Math.max(12,Math.ceil(2*L/Math.max(1,span*(span-1)/2)*100)/100)
+ return {macroDistance:[-initial,initial],macroSpread:[-spread,spread]}
+}
+export function macroVariant(a,k,j=0,p={d:64,t:4}){
+ const wave=macroWave(a,0,k)*a.macroWave
+ const delta=key=>a.waveTarget===key?wave:0
+ const along=['around','sides'].includes(a.disposition)
+ const R=p.d/2+p.t
+ const shift=k*a.macroDistance+k*(k-1)/2*(a.macroSpread||0)
+ const pos=a.phase+(along?0:shift/(R*deg))
+ const phase=bounded('phase',!p.open&&!a.expert?((pos+180)%360+360)%360-180:pos,a.expert)
+ const axial=bounded('axial',a.axial+k*a.macroAxial+delta('axial'),a.expert)
+ return {...a,phase,axial,
+  size:bounded('size',a.size+k*a.macroSize+delta('size'),a.expert),
+  h:Math.max(a.expert?.05:.2,bounded('h',a.h+k*a.macroRelief+delta('h'),a.expert)),
+  spin:bounded('spin',((a.spin+a.macroRotation*k+900)%360)-180,a.expert),
+  distance:along?bounded('distance',a.distance+shift,a.expert):a.distance,
+  macroOffsetS:(phase-a.phase)*R*deg,macroOffsetY:axial-a.axial}
+}
+// The editor and the generator use the same rounded, bounded coordinates.
+export function dissociate(input,id,makeId,geometry){
+ const source=Array.isArray(input)?input.find(x=>x.id===id):input
+ if(!source?.macroOn)return Array.isArray(input)?input.slice():source?[source]:[]
+ const fragments=Array.from({length:source.macroSteps},(_,k)=>{
+  const {macroOffsetS,macroOffsetY,...v}=macroVariant(source,k,0,geometry)
+  return {...v,id:k===0?source.id:makeId?makeId(k):source.id.slice(0,43)+'-'+k,
+   name:source.name.slice(0,38)+' '+(k+1),macroOn:false,macroSteps:1,macroWave:0,
+   macroSize:0,macroRelief:0,macroAxial:0,macroRotation:0,macroDistance:0,macroSpread:0}
+ })
+ if(!Array.isArray(input))return fragments
+ const index=input.indexOf(source)
+ return [...input.slice(0,index),...fragments,...input.slice(index+1)]
 }

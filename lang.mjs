@@ -24,8 +24,8 @@ Base|Base|Basis|Base|Base
 Création|Design|Entwurf|Progetto|Diseño
 Motif|Pattern|Muster|Motivo|Motivo
 Bijou|Jewelry|Schmuck|Gioiello|Joya
-Bracelet|Bracelet|Armband|Bracciale|Pulsera
-Collier|Necklace|Halsreif|Collana|Collar
+Bras|Arm|Arm|Braccio|Brazo
+Cou|Neck|Hals|Collo|Cuello
 Dimensions|Dimensions|Maße|Dimensioni|Dimensiones
 Largeur|Width|Breite|Larghezza|Ancho
 Passage de la main|Hand clearance|Handdurchlass|Passaggio mano|Paso de la mano
@@ -166,14 +166,23 @@ Exporter pour l’impression|Export for printing|Druckexport|Esporta per la stam
 Encombrement|Dimensions|Abmessungen|Ingombro|Dimensiones
 Vol. brut|Gross vol.|Rohvol.|Vol. lordo|Vol. bruto
 Volume|Volume|Volumen|Volume|Volumen
-Poignet|Wrist|Handgelenk|Polso|Muñeca
-Repère de poignet|Wrist reference|Handgelenk|Riferimento polso|Referencia de muñeca
+Repère de bras|Arm reference|Armreferenz|Riferimento braccio|Referencia de brazo
+Repère de cou|Neck reference|Halsreferenz|Riferimento collo|Referencia de cuello
 Femme|Female|Frau|Donna|Mujer
 Homme|Male|Mann|Uomo|Hombre
-Tour de poignet|Wrist circumference|Handgelenkumfang|Circonferenza polso|Contorno de muñeca
+Tour de bras|Arm circumference|Armumfang|Circonferenza braccio|Contorno de brazo
+Tour de cou|Neck circumference|Halsumfang|Circonferenza collo|Contorno de cuello
 Teinte de peau|Skin tone|Hautton|Tono pelle|Tono de piel
 Gabarit indicatif exclu de l’export.|Reference only, excluded from export.|Nur Vorschau, kein Export.|Sagoma esclusa dall’esportazione.|Referencia excluida de la exportación.
-Perspective|Perspective|Perspektive|Prospettiva|Perspectiva
+3D|3D|3D|3D|3D
+2D déplié à plat|2D flat unfolded|2D flach abgewickelt|2D steso in piano|2D desplegado plano
+Orthographique|Orthographic|Orthografisch|Ortografica|Ortográfica
+Italique|Italic|Kursiv|Corsivo|Cursiva
+Impact|Impact|Impact|Impact|Impact
+Profil corporel|Body profile|Körperprofil|Profilo corporeo|Perfil corporal
+Aucun profil enregistré|No saved profile|Kein Profil gespeichert|Nessun profilo salvato|Ningún perfil guardado
+Nom du profil|Profile name|Profilname|Nome profilo|Nombre del perfil
+Supprimer|Delete|Löschen|Elimina|Eliminar
 Dessus|Top|Oben|Alto|Superior
 Face|Front|Vorne|Fronte|Frente
 Profil|Side|Seite|Lato|Perfil
@@ -259,8 +268,8 @@ Ajouter une fille à|Add a child to|Kindform hinzufügen zu|Aggiungi figlia a|A�
 Grille du plateau|Bed grid|Plattenraster|Griglia|Cuadrícula
 Choisir un axe de vue|Choose a view axis|Achse auswählen|Scegli un asse|Elegir un eje
 Mode de conception|Design mode|Modus|Modalità|Modo
-Ajouter une ouverture au bracelet|Open bracelet|Armband öffnen|Apri bracciale|Abrir pulsera
-Fermer le bracelet|Close bracelet|Armband schließen|Chiudi bracciale|Cerrar pulsera
+Ajouter une ouverture au bras|Open arm ring|Armring öffnen|Apri anello braccio|Abrir aro de brazo
+Fermer l’anneau du bras|Close arm ring|Armring schließen|Chiudi anello braccio|Cerrar aro de brazo
 Fond restant|Floor|Restboden|Fondo|Fondo
 Export interrompu.|Export stopped.|Export gestoppt.|Esportazione interrotta.|Exportación interrumpida.
 dépassement du bord ou de l’ouverture.|crosses edge or opening.|ragt über Rand oder Öffnung.|oltre il bordo o l’apertura.|supera el borde o la apertura.
@@ -322,7 +331,7 @@ function translate(s){
  if(s.includes(' · ')||s.includes(' × ')||s.includes('   /   ')){
   return s.split(/( · | × |   \/   )/).map((piece,i)=>i%2?piece:translate(piece)).join('')
  }
- for(const prefix of ['Surplombs sous','Ajouter une fille à','Export interrompu.','Largeur estimée','Marge radiale au centre ≈','Relief conseillé jusqu’à','Ajuster','Bracelet','Collier','Mère','Fille']){
+ for(const prefix of ['Surplombs sous','Ajouter une fille à','Export interrompu.','Largeur estimée','Marge radiale au centre ≈','Relief conseillé jusqu’à','Ajuster','Bras','Cou','Mère','Fille']){
   if(key.startsWith(prefix+' ')&&map.has(prefix))return s.replace(prefix,map.get(prefix)[lang])
  }
  return s

@@ -3,7 +3,7 @@ import {normalize} from './geometry.mjs'
 
 // Presets are regular editable documents, with no special-case export path.
 export function collection(base){
- const model=(name,category,color,w,layers,opts={})=>normalize({...base,name,category,body:color,w,d:66,t:3.8,shape:6,edge:.45,profile:'chamfer',alternate:0,...opts,layers:normalizeLayers(layers)})
+ const model=(name,category,color,w,layers,opts={})=>normalize({...base,name,category,body:color,w,d:66,t:3.8,shape:6,edge:0,profile:'chamfer',alternate:0,...opts,layers:normalizeLayers(layers)})
  return [
   model('Basse','Multi','#262634',31,[
    {id:'word',name:'Lettrage',kind:'text',text:'RAVE',font:'bold',use:'piece',size:11.5,h:3.8,n:3,anchor:'through',color:'#ff5fa6'},
@@ -38,6 +38,14 @@ export function collection(base){
   ]),
   model('Déclic','Kit','#333441',24,[
    {id:'snap',name:'Clips',kind:'hex',size:16,n:9,use:'part',seat:3,play:.2,eject:true,bore:2.5,h:1,bevel:.3,front:'curved',color:'#f9a45f',fix:'clip'}
-  ],{t:4.5})
+  ],{t:4.5}),
+  model('Ondes Macro','Mono','#232836',31,[
+   {id:'waves',name:'Ondes mères',kind:'wave',size:16,n:5,use:'piece',h:.28,bevel:.28,color:'#ff5fa6'},
+   {id:'drops',name:'Gouttes macro',kind:'disk',parent:'waves',disposition:'on',use:'piece',size:4.2,h:.9,bevel:1.5,phase:-16.5,axial:-8,macroOn:true,macroSteps:4,macroDistance:7,macroSize:.4,macroRelief:.15,macroRotation:14,macroAxial:5.5,macroWave:1.2,macroWaveLength:4,macroIrregularity:28,macroSeed:7,color:'#82eadd'}
+  ]),
+  model('Macro Ailes','Multi','#2a293a',30,[
+   {id:'wings',name:'Ailes mères',kind:'diamond',size:14,n:6,use:'piece',h:1.35,bevel:1.8,color:'#c4afff'},
+   {id:'scales',name:'Écailles macro',kind:'hex',parent:'wings',disposition:'on',use:'piece',size:5.2,h:.8,bevel:1.65,phase:-13.5,axial:-6,macroOn:true,macroSteps:4,macroDistance:5.8,macroSize:-.2,macroRelief:.18,macroRotation:-12,macroAxial:5.6,waveTarget:"size",macroWave:.5,macroWaveLength:3,macroIrregularity:40,macroSeed:19,color:'#f976a6'}
+  ],{w:29})
  ]
 }

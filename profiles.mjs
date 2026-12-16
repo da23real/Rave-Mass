@@ -8,16 +8,142 @@ export const kernel=await init()
 kernel.setup()
 export const fonts={bold:'Open Sans ExtraBold',narrow:'Open Sans Condensed',mono:'DejaVu Sans Mono'}
 export const profiles={straight:'Droit',convex:'Convexe',concave:'Concave',double:'Double'}
-export const validText=(s,font)=>Array.from(s.normalize('NFC')).every(k=>k===' '||Object.hasOwn(letters[font],k))
+const localFonts=new Map()
+const localCharset=[
+ ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~',
+ 'ÀÂÄÆÇÈÉÊËÎÏÔÖŒÙÛÜŸàâäæçéèêëîïôöœùûüÿ',
+ '–—’“”…°€£'
+].join('')
+function hashBytes(bytes,name){
+ let h=2166136261>>>0
+ for(const ch of name)h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0
+ for(let i=0;i<bytes.length;i++)h=Math.imul(h^bytes[i],16777619)>>>0
+ return 'local_'+h.toString(16)
+}
+function ringsFromGlyph(glyph,scale){
+ if(!glyph)return []
+ const path=glyph.getPath(0,0,scale),rings=[]
+ let ring=[],cx=0,cy=0
+ const add=(x,y)=>{
+  const p=[Math.round(x*100)/100,Math.round(-y*100)/100]
+  const last=ring[ring.length-1]
+  if(!last||Math.hypot(last[0]-p[0],last[1]-p[1])>.01)ring.push(p)
+ }
+ const finish=()=>{if(ring.length>2)rings.push(ring);ring=[]}
+ for(const c of path.commands){
+  if(c.type==='M'){finish();cx=c.x;cy=c.y;add(c.x,c.y)}
+  else if(c.type==='L'){add(c.x,c.y);cx=c.x;cy=c.y}
+  else if(c.type==='Q'){
+   const x0=cx,y0=cy
+   for(let i=1;i<=6;i++){const t=i/6,m=1-t;add(m*m*x0+2*m*t*c.x1+t*t*c.x,m*m*y0+2*m*t*c.y1+t*t*c.y)}
+   cx=c.x;cy=c.y
+  }else if(c.type==='C'){
+   const x0=cx,y0=cy
+   for(let i=1;i<=8;i++){
+    const t=i/8,m=1-t
+    add(m*m*m*x0+3*m*m*t*c.x1+3*m*t*t*c.x2+t*t*t*c.x,m*m*m*y0+3*m*m*t*c.y1+3*m*t*t*c.y2+t*t*t*c.y)
+   }
+   cx=c.x;cy=c.y
+  }else if(c.type==='Z')finish()
+ }
+ finish()
+ // CFF and TrueType can use opposite winding conventions.
+ const area=r=>r.reduce((sum,[x,y],i)=>{
+  const [u,v]=r[(i+1)%r.length]
+  return sum+x*v-y*u
+ },0)
+ const outer=rings.map(area).sort((a,b)=>Math.abs(b)-Math.abs(a))[0]
+ if(outer>0)for(const r of rings)r.reverse()
+ return rings
+}
+function makeGlyph(font,char,scale){
+ let glyph
+ try{glyph=font.charToGlyph(char)}catch{return null}
+ if(!glyph||!glyph.index)return null
+ const rings=ringsFromGlyph(glyph,scale)
+ return rings.length?rings:null
+}
+function localGlyph(id,char){
+ const entry=localFonts.get(id)
+ if(!entry)return null
+ if(Object.hasOwn(entry.glyphs,char))return entry.glyphs[char]
+ if(entry.font&&char!==' '){
+  const rings=makeGlyph(entry.font,char,entry.scale)
+  if(rings){entry.glyphs[char]=rings;return rings}
+ }
+ return null
+}
+export function importLocalFont(input,filename){
+ const source=globalThis.opentype
+ if(!source||typeof source.parse!=='function')throw Error('Lecteur OpenType indisponible.')
+ const bytes=input instanceof Uint8Array?input:new Uint8Array(input)
+ if(bytes.length<128)throw Error('Fichier de police vide ou trop court.')
+ const name=String(filename||'Police locale').replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim().slice(0,42)||'Police locale'
+ const found=source.parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))
+ if(!found||!found.glyphs||!found.glyphs.length)throw Error('Contours de police illisibles.')
+ const units=found.unitsPerEm||1000
+ const cap=found.tables?.os2?.sCapHeight||found.charToGlyph('H')?.yMax||units*.7
+ const scale=1000*units/cap
+ const id=hashBytes(bytes,'')
+ const glyphs={}
+ for(const char of Array.from(new Set(localCharset))){
+  if(char===' ')continue
+  const rings=makeGlyph(found,char,scale)
+  if(rings)glyphs[char]=rings
+ }
+ if(!Object.keys(glyphs).length)throw Error('Aucun contour utilisable dans cette police.')
+ fonts[id]=name+' (locale)'
+ localFonts.set(id,{id,name,glyphs,font:found,scale})
+ return {id,name,glyphs:Object.keys(glyphs).length}
+}
+export function restoreLocalFonts(list){
+ if(!Array.isArray(list))return
+ for(const entry of list){
+  if(!entry||typeof entry.id!=='string'||!entry.id.startsWith('local_')||typeof entry.name!=='string'||!entry.glyphs)continue
+  const glyphs={}
+  for(const [char,rings] of Object.entries(entry.glyphs)){
+   if(Array.isArray(rings)&&rings.length&&rings.every(r=>Array.isArray(r)&&r.length>=3))glyphs[char]=rings
+  }
+  if(!Object.keys(glyphs).length)continue
+  fonts[entry.id]=entry.name+' (locale)'
+  localFonts.set(entry.id,{id:entry.id,name:entry.name,glyphs})
+ }
+}
+export function replaceLocalFonts(list){
+ for(const id of localFonts.keys())delete fonts[id]
+ localFonts.clear()
+ restoreLocalFonts(list)
+}
+export function serializeLocalFonts(){
+ return [...localFonts.values()].map(({id,name,glyphs})=>({id,name,glyphs}))
+}
+export function removeLocalFont(id){
+ if(!localFonts.has(id))return false
+ localFonts.delete(id);delete fonts[id];return true
+}
+export const fontAvailable=id=>Object.hasOwn(fonts,id)
+const sourceRings=(font,char)=>{
+ if(localFonts.has(font))return localGlyph(font,char)||localGlyph(font,'?')||letters.bold['?']
+ return letters[font]?.[char]??letters[font]?.['?']??letters.bold['?']
+}
+export const validText=(s,font)=>{
+ if(localFonts.has(font))return Array.from(s.normalize('NFC')).every(k=>k===' '||!!localGlyph(font,k))
+ if(!Object.hasOwn(letters,font))return true
+ return Array.from(s.normalize('NFC')).every(k=>k===' '||Object.hasOwn(letters[font],k))
+}
 export function lettering(a){
  const glyphs=[],k=a.size/1000
+ const shear=a.italic?.22:0
  let x=0
  for(const char of a.text){
   if(char===' '){x+=.38*a.size;continue}
-  const rings=letters[a.font][char]??letters[a.font]['?']
+  const rings=sourceRings(a.font,char)
   const xx=rings.flat().map(p=>p[0]), left=Math.min(...xx),right=Math.max(...xx)
   const width=(right-left)*k*a.ratio
-  const polys=rings.map(ring=>[...ring].reverse().map(([u,v])=>[(u-(left+right)/2)*k*a.ratio,(v-500)*k]))
+  const polys=rings.map(ring=>[...ring].reverse().map(([u,v])=>{
+   const y=(v-500)*k
+   return [(u-(left+right)/2)*k*a.ratio+y*shear,y]
+  }))
   glyphs.push({char,x:x+width/2,polys,width})
   x+=width+a.tracking
  }
@@ -91,7 +217,7 @@ function regions(rings,d){
 }
 // Cap with actual constrained triangulation, including rings around counters.
 // Shoulder strips between nested offsets allow the number of vertices to vary.
-export function detailStamp(a,contours,height,extra=0,cutter=false){
+export function detailStamp(a,contours,height,extra=0,cutter=false,options={}){
  const base=regions(contours,extra)
  if(!base.length)throw Error('Contour vide. Augmente la taille du motif.')
  const verts=[],faces=[]
@@ -105,30 +231,56 @@ export function detailStamp(a,contours,height,extra=0,cutter=false){
    faces.push(reverse?[indices[k],indices[j],indices[i]]:[indices[i],indices[j],indices[k]])
   }
  }
- const low=add(base,0)
- cap(low,true)
+ function wall(from,to){
+  from.forEach((r,i)=>r.forEach((p,j)=>{
+   const k=(j+1)%r.length
+   faces.push([p,r[k],to[i][k]],[p,to[i][k],to[i][j]])
+  }))
+ }
+ const surface=Math.max(0,Math.min(height,Number(options.surface)||0))
+ const integrated=surface>1e-6&&!['cut','mask'].includes(a.use)
  const bevelLimit=a.size*(a.kind==='text'?.037:a.kind==='wave'?.018:.043)*Math.min(1,a.ratio)
- let bevel=cutter||a.use==='mask'?0:Math.min(height*.68,a.bevel,bevelLimit)
+ let bevel=cutter||a.use==='mask'?0:Math.max(0,Number(a.bevel)||0)
+ bevel=integrated?Math.min(height-surface,bevel,bevelLimit):Math.min(height*.68,bevel,bevelLimit)
  let levels=[]
  if(bevel>0){
   for(const s of steps(a.slope)){
    const r=regions(base,-bevel*ramp(a.slope,s))
    if(r.length!==base.length||!r.length){levels=[];bevel=0;break}
-   levels.push([r,height-bevel*(1-s)])
+   levels.push([r,integrated?surface+(height-surface)*s:height-bevel*(1-s)])
   }
  }
- let last=add(base,height-bevel)
- low.forEach((r,i)=>r.forEach((p,j)=>{
-  const k=(j+1)%r.length
-  faces.push([p,r[k],last[i][k]],[p,last[i][k],last[i][j]])
- }))
+ let bottomBevel=cutter||a.use==='mask'||a.use!=='part'?0:Math.min(height*.45,Math.max(0,Number(options.bottomBevel)||0),a.size*.5,height-bevel)
+ let bottomRings=null
+ if(bottomBevel>0){
+  const r=regions(base,-bottomBevel)
+  if(r.length!==base.length||!r.length)bottomBevel=0
+  else bottomRings=r
+ }
+ let current
+ if(bottomBevel>0){
+  const under=add(bottomRings,0)
+  cap(under,true)
+  current=add(base,bottomBevel)
+  cap([...current,...under.map(r=>[...r].reverse())],true)
+ }else{
+  current=add(base,0)
+  cap(current,true)
+ }
+ const bodyTop=integrated&&bevel>0?surface:height-bevel
+ const currentZ=bottomBevel>0?bottomBevel:0
+ if(bodyTop>currentZ+1e-6){
+  const body=add(base,bodyTop)
+  wall(current,body)
+  current=body
+ }
  for(const [rings,z]of levels){
   const next=add(rings,z)
-  cap([...last,...next.map(r=>[...r].reverse())])
-  last=next
+  cap([...current,...next.map(r=>[...r].reverse())])
+  current=next
  }
- cap(last)
- return finish(verts,faces,{actualBevel:bevel})
+ cap(current)
+ return finish(verts,faces,{actualBevel:bevel,actualBevelBottom:bottomBevel})
 }
 // A planar back with a front that follows the outside cylinder. Subdivide in
 // the circumferential direction only, then return to the print-bed frame.

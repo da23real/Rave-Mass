@@ -3,12 +3,65 @@
 import {renderColor,plateau} from './geometry.mjs'
 export function initialView(p,ref){
  if(ref?.on&&p.type==='bracelet')return {...home,az:.49,el:.34,roll:-.88}
+ if(ref?.on&&p.type==='collier')return {...home,az:.49,el:.34,roll:0}
  if(p.pose!=='flat')return {...home,az:.47,el:.255,roll:0}
  return {...home}
 }
 export const home={az:.81,el:.568,roll:.115,perspective:true,zoom:1,x:0,y:0}
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
 const dot=(a,v)=>a[0]*v[0]+a[1]*v[1]+a[2]*v[2]
+// Déplie l'anneau dans le plan pour lire les motifs, le texte et les macros.
+// Le maillage source n'est jamais modifié : seuls des sommets dupliqués par
+// face sont créés pour ce rendu visuel, sans effet sur les exports.
+export function unroll(mesh){
+ if(mesh.unrolled||mesh.review)return mesh
+ const p=mesh.p,flat=p.pose==='flat',stand=p.pose==='stand',feet=p.pose==='feet'
+ const r=p.d/2,R=r+p.t,angle=2*Math.asin(Math.min(1,Math.max(0,p.open/p.d))),span=Math.PI*2-angle
+ const start=Math.PI/2+angle/2,length=span*R,TAU=Math.PI*2,top=plateau(p)
+ const polar=mesh.verts.map(v=>{
+  const x=v[0],y=v[1],z=v[2]
+  let lx,ly,along
+  if(flat){lx=x;ly=y;along=z}
+  else if(stand){lx=-x;ly=z-top;along=y+p.w/2}
+  else if(feet){
+   along=y+p.w/2
+   const radial=top-z
+   if(radial>0){
+    const sin=clamp(radial/r,-1,1),cos=(x>=0?1:-1)*Math.sqrt(Math.max(0,1-sin*sin))
+    lx=cos*r;ly=sin*r
+   }else{lx=x;ly=radial}
+  }else{lx=x;ly=y;along=z}
+  const theta=Math.atan2(ly,lx)
+  let rel=(theta-start)%TAU;if(rel<0)rel+=TAU
+  if(!p.open&&rel>TAU-1e-5)rel=0
+  if(p.open&&rel>span)rel=TAU-rel<rel-span?0:span
+  return {u:rel*R,along,depth:Math.hypot(x,flat?y:z-top)-R}
+ })
+ const verts=[],faces=[],normals=[],roles=[]
+ const nearest=(u,ref)=>{let best=u;if(Math.abs(u+length-ref)<Math.abs(best-ref))best=u+length;if(Math.abs(u-length-ref)<Math.abs(best-ref))best=u-length;return best}
+ for(let i=0;i<mesh.faces.length;i++){
+  const role=mesh.roles?.[i]??0
+  if([3,4,5].includes(role))continue
+  const f=mesh.faces[i],A=polar[f[0]],B=polar[f[1]],C=polar[f[2]]
+  const us=[A.u,nearest(B.u,A.u),nearest(C.u,A.u)]
+  const center=(us[0]+us[1]+us[2])/3
+  const correction=center<0?length:center>length?-length:0
+  const points=[A,B,C].map((q,j)=>[us[j]+correction-length/2,q.along-p.w/2,q.depth,mesh.verts[f[j]][3]??1])
+  const [a,b,c]=points
+  const nx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1])
+  const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])
+  const nz=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+  if(nz<=1e-10)continue
+  const base=verts.length,len=Math.hypot(nx,ny,nz)
+  verts.push(a,b,c);faces.push([base,base+1,base+2])
+  normals.push([nx/len,ny/len,nz/len]);roles.push(role)
+ }
+ let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity]
+ for(const v of verts)for(let k=0;k<3;k++){min[k]=Math.min(min[k],v[k]);max[k]=Math.max(max[k],v[k])}
+ if(!verts.length){min=[0,0,0];max=[1,1,0]}
+ const size=max.map((v,k)=>v-min[k])
+ return {...mesh,verts,faces,normals,roles,min,max,size,volume:mesh.volume,rad:Math.max(size[0],size[1],1)/2,coreEnd:0,unrolled:true}
+}
 function camera(c){
  const u=Math.cos(c.az),v=Math.sin(c.az),a=Math.sin(c.el),b=Math.cos(c.el)
  const r=Math.cos(c.roll),s=Math.sin(c.roll)
@@ -18,7 +71,7 @@ function camera(c){
 }
 export function frame(mesh,c,width,height,frac=.78){
  const {X,Y,Z}=camera(c),r=mesh.rad
- const z0=mesh.p.pose==='flat'?mesh.p.w/2:plateau(mesh.p)
+ const z0=mesh.unrolled?0:mesh.p.pose==='flat'?mesh.p.w/2:plateau(mesh.p)
  const f=c.perspective?Math.max(5.8*r,mesh.size[2]*2.2):1e10
  const pts=new Array(mesh.verts.length)
  let x0=1e10,x1=-1e10,y0=1e10,y1=-1e10
@@ -31,7 +84,9 @@ export function frame(mesh,c,width,height,frac=.78){
  }
  // Keep the scale steady over the normal orbit and reserve space for controls.
  const inset=c.fit??.82
- const sc=c.zoom*Math.min(frac*width/(2*r),mesh.p.pose==='flat'?height*inset/(r*1.115+mesh.p.w*.84):Infinity,
+ const sc=mesh.unrolled
+  ? c.zoom*Math.min(width*.92/(x1-x0||1),height*inset/(y1-y0||1))
+  : c.zoom*Math.min(frac*width/(2*r),mesh.p.pose==='flat'?height*inset/(r*1.115+mesh.p.w*.84):Infinity,
    height*inset/(y1-y0),width*(frac+.04)/(x1-x0))
  const dx=width*(.5+c.x)-(x1+x0)*sc*.5,dy=height*(.5+c.y)-(y1+y0)*sc*.5
  for(const p of pts){p[0]=p[0]*sc+dx;p[1]=p[1]*sc+dy;p[2]*=sc}
@@ -39,7 +94,7 @@ export function frame(mesh,c,width,height,frac=.78){
   const pos=[x,y,z-z0],k=f/(f-dot(Z,pos))
   return [dx+sc*k*dot(X,pos),dy-sc*k*dot(Y,pos)]
  }
- return {X,Y,Z,sc,dx,dy,pts,project,diam:2*r*sc,width,height}
+ return {X,Y,Z,sc,dx,dy,pts,project,diam:mesh.unrolled?Math.max(x1-x0,y1-y0)*sc:2*r*sc,width,height}
 }
 // Studio softboxes reflected in a satin metal finish, stored as a matcap.
 const cache=new Map()
@@ -83,13 +138,17 @@ export function raster(mesh,view,id,quick=false,wire=false){
  const depth=new Float32Array(size).fill(-1e8),norm=new Int32Array(size), ambient=new Float32Array(size)
  const colorIndex=new Uint8Array(size)
  const skin=(mesh.reference?.skin||'#b59384').slice(1).match(/../g).map(c=>parseInt(c,16))
- const palettes=[]
+ const palettes=[],flatColors=[]
+ if(mesh.unrolled)for(const k of new Set(mesh.roles)){
+  const hex=renderColor(mesh.p,k)
+  flatColors[k]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))
+ }
  for(const k of new Set(mesh.roles))if(k!==5)palettes[k]=material(renderColor(mesh.p,k))
  const alert=mesh.warn?-Math.cos(mesh.p.angle*Math.PI/180)-1e-5:-2
  for(let i=0;i<mesh.faces.length;i++){
   const f=mesh.faces[i],a=pts[f[0]],b=pts[f[1]],c=pts[f[2]],n=mesh.normals[i]
   const part=mesh.roles[i]
-  const role=(part<3||part>=7&&!['mask','cut'].includes(mesh.p.layers[part-7].use))&&n[2]<alert&&f.some(j=>mesh.verts[j][2]>.01)?6:part
+  const role=(part<3||part>=7&&!['mask','cut'].includes(mesh.p.layers[part-7].use))&&!mesh.separateRoles?.includes(part)&&n[2]<alert&&f.some(j=>mesh.verts[j][2]>.01)?6:part
   const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1]
   const det=ux*vy-uy*vx
   if(det>=-1e-8)continue
@@ -98,7 +157,7 @@ export function raster(mesh,view,id,quick=false,wire=false){
   const ds=vy/det,dt=-uy/det,hs=-vx/det,ht=ux/det
   const nx=Math.round(255+251*dot(X,n)),ny=Math.round(255+251*dot(Y,n))
   const lookup=(ny<<10)+nx
-  const bore=mesh.p.pose==='flat'&&mesh.p.shape<5&&f[0]<mesh.coreEnd&&f[1]<mesh.coreEnd&&f[2]<mesh.coreEnd&&(f[0]&1)&&(f[1]&1)&&(f[2]&1)&&Math.abs(n[2])<.27
+  const bore=!mesh.unrolled&&mesh.p.pose==='flat'&&mesh.p.shape<5&&f[0]<mesh.coreEnd&&f[1]<mesh.coreEnd&&f[2]<mesh.coreEnd&&(f[0]&1)&&(f[1]&1)&&(f[2]&1)&&Math.abs(n[2])<.27
   let ix=0,iy=0,sdx=0,sdy=0,tdx=0,tdy=0
   if(bore){
    const radius=mesh.p.d/2
@@ -154,7 +213,7 @@ export function raster(mesh,view,id,quick=false,wire=false){
    }
   }
   const grain=quick?0:((Math.imul(k^k>>>12,1597334677)>>>24)/255-.50)*6
-  const m=ambient[k]*Math.max(.36,1-occ*.079)
+  const m=mesh.unrolled?Math.max(.88,ambient[k]):ambient[k]*Math.max(.36,1-occ*.079)
   const add=glint*119*m+grain
   const j=k*4,idx=colorIndex[k]
   if(idx===5){
@@ -168,6 +227,13 @@ export function raster(mesh,view,id,quick=false,wire=false){
   }
   if(idx>=7&&['mask','cut'].includes(mesh.p.layers[idx-7].use)&&((x+y)%Math.max(7,Math.round(diam/34)))<Math.max(2,diam/160)){
    pixels[j]=255;pixels[j+1]=230;pixels[j+2]=240;pixels[j+3]=255;continue
+  }
+  if(mesh.unrolled){
+   const col=flatColors[idx]
+   const light=.78+.22*nz/251
+   for(let q=0;q<3;q++)pixels[j+q]=Math.min(255,col[q]*light+glint*65+grain)
+   pixels[j+3]=255
+   continue
   }
   const pal=palettes[idx]
   pixels[j]=pal[ix]*m+add

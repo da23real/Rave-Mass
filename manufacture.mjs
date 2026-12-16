@@ -1,3 +1,4 @@
+import {reliefPass,overhangs} from './relief.mjs'
 import {withTabs} from './clips.mjs'
 import {build,inspect,stl} from './geometry.mjs'
 import {combine,finish} from './mesh.mjs'
@@ -9,7 +10,8 @@ const label=g=>String(g.role-6).padStart(2,'0')+'_'+slug(g.a.name)
 const txt=v=>new TextEncoder().encode(v)
 // Booleans run only when the user asks for an exact solid or export.
 // Groups are processed in dependency order, independent of the UI selection.
-export async function fabricate(p,target='zip'){
+export async function fabricate(p,target='zip',options=null){
+ const report={pockets:[],skipped:0,shortened:0,parts:[],width:p.w,angle:p.angle??45}
  const withColors=target==='3mf'||target==='assembly'
  const main=build(p,withColors),layout=resolve(main)
  if(layout.error||layout.issue)throw Error(layout.error||layout.issue)
@@ -99,7 +101,7 @@ export async function fabricate(p,target='zip'){
        parent.cuts.push(bore)
        parent.spec.push([g,bore])
       }
-      parent.cuts.push(cut)
+      cut.pocket=t;parent.cuts.push(cut)
       parent.spec.push([g,cut])
      }
     }else{
@@ -117,14 +119,19 @@ export async function fabricate(p,target='zip'){
    if(key&&target==='zip'){
     // Identical bare parts share one master. A different child pattern or
     // pocket set creates a different master, even when the parent ID matches.
-    const signature=[key.a.id,key.a.glyph?.char,key.reflected?'mirror':'direct',key.local.max[2].toFixed(4)].join(':')+'|'+spec.map(([g,m])=>g.a.id+':'+m.verts.map(v=>inverse(key.o,v).map(x=>Math.round(x*1000)).join(',')).join('/')).join('|')
+    const signature=[key.a.id,key.a.size,key.a.spin,key.a.glyph?.char,key.reflected?'mirror':'direct',key.local.max[2].toFixed(4)].join(':')+'|'+spec.map(([g,m])=>g.a.id+':'+m.verts.map(v=>inverse(key.o,v).map(x=>Math.round(x*1000)).join(',')).join('/')).join('|')
     if(copies.has(signature)){copies.get(signature).qty++;continue}
     variant={qty:1,item:key}
     copies.set(signature,variant)
    }
    if(key&&(target==='stl'||target==='review'))continue
    const original=solid(mesh)
-   const holes=cuts.length?union(cuts.map(solid)):null
+   const cutters=cuts.map(cut=>{
+    const meshSolid=solid(cut)
+    const tagged=options&&cut.pocket?keep(meshSolid.asOriginal()):meshSolid
+    return {cut,t:cut.pocket,solid:tagged,bounds:tagged.boundingBox()}
+   })
+   let holes=cuts.length?union(cutters.map(c=>c.solid)):null
    const trim=s=>holes?keep(s.subtract(holes)):s
    const added=new Map()
    for(const [g,m,flush]of add){
@@ -155,6 +162,7 @@ export async function fabricate(p,target='zip'){
     if(withColors)region(g).push(extra)
     if(!flush)shape=keep(shape.add(extra))
    }
+   if(options&&cutters.some(c=>c.t))holes=reliefPass({shape,holes,cutters,key,keep,options,report})
    const final=trim(shape)
    if(!key?.a.glyph)connected(final,title)
    if(!key){bodyShape=final;body=convert(final)}
@@ -229,6 +237,10 @@ export async function fabricate(p,target='zip'){
    groups.get(key).push(m)
   }
   const parts=[...groups.values()].map(ms=>ms.length===1?ms[0]:convert(union(ms.map(solid)),ms[0].role,ms[0].label))
-  return {body,assembly:parts,modifiers,entries,warning,masters:[...copies.values()].map(({item,m,qty})=>({m,qty,role:item.role,name:item.a.name+(item.a.glyph?' '+item.a.glyph.char:'')}))}
+  if(options){
+   report.parts.push({name:'Corps',...overhangs(body,report.angle)})
+   for(const {item,m,qty} of copies.values())if(m)report.parts.push({name:item.a.name+(item.a.glyph?' '+item.a.glyph.char:''),qty,...overhangs(m,report.angle)})
+  }
+  return {report,body,assembly:parts,modifiers,entries,warning,masters:[...copies.values()].map(({item,m,qty})=>({m,qty,role:item.role,name:item.a.name+(item.a.glyph?' '+item.a.glyph.char:'')}))}
  }finally{for(const a of pool.reverse())a.delete()}
 }

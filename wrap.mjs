@@ -31,6 +31,7 @@ export function splitSurface(mesh,angle,R){
  for(const face of mesh.faces){
   const tri=face.map(i=>src[i])
   const xs=tri.map(p=>p[0])
+  if(!(pitch>0)||Math.max(...xs)-Math.min(...xs)>pitch*8000||faces.length>380000)throw Error('Résolution excessive')
   const left=Math.floor(Math.min(...xs)/pitch+.5+1e-8)
   const right=Math.max(left,Math.ceil(Math.max(...xs)/pitch+.5-1e-8)-1)
   for(let i=left;i<=right;i++){
@@ -75,6 +76,17 @@ function intersection(poly,x,y,other){
 }
 // Extents in the unrolled band. Only compare copies of the SAME layer.
 export function constraints(p,L,items,poly,allow){
+ if(items.some(t=>t.footprint)){
+  const shapes=items.map(t=>(t.footprint||poly).map(([x,y])=>[x,t.reflected?-y:y]))
+  const outside=items.some((a,i)=>shapes[i].some(([x,y])=>Math.abs(a.y+y)>p.w/2+.0001||p.open&&(a.s+x<-.0001||a.s+x>L+.0001)))
+  let crowded=false
+  for(let i=1;i<items.length&&!allow&&!crowded;i++)for(let j=0;j<i&&!crowded;j++){
+   let x=items[i].s-items[j].s
+   if(!p.open&&Math.abs(x)>L/2)x-=Math.sign(x)*L
+   crowded=intersection(shapes[j],x,items[i].y-items[j].y,shapes[i])
+  }
+  return {outside,crowded}
+ }
  const xs=poly.map(q=>q[0]),ys=poly.map(q=>q[1])
  const left=Math.min(...xs),right=Math.max(...xs),bottom=Math.min(...ys),top=Math.max(...ys)
  const flipped=poly.map(([x,y])=>[x,-y])

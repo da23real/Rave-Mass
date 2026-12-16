@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16161a">
-<title>Rave Mass V8.00 — Atelier de bijoux 3D</title>
-<meta name="description" content="Crée tes bracelets et colliers rigides en 3D. Règle chaque dimension et exporte ton bijou en STL.">
+<title>Rave Mass V8.04 — Atelier de bijoux 3D</title>
+<meta name="description" content="Crée tes bijoux de bras et de cou rigides en 3D. Règle chaque dimension et exporte ton bijou en STL.">
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="editor.css">
@@ -16,10 +16,10 @@
 <header>
  <div class="brand"><img alt="" src="logo.svg"><span>Rave Mass</span></div>
  <i class="rule"></i>
- <button id="title" title="Renommer la création"><span id="pieceName">Bracelet Impact</span><i data-icon="pencil"></i></button>
+  <button id="title" title="Renommer la création"><span id="pieceName">Bras Impact</span><i data-icon="pencil"></i></button>
  <div class="grow"></div>
  <div id="modes" class="segments" role="group" aria-label="Mode de conception">
-  <button id="express">Express</button><button id="studio" title="Mode avancé · couches mères et filles" aria-pressed="true"><i data-icon="layers"></i>Studio</button>
+  <button id="express">Express</button><button id="studio" title="Mode avancé · couches mères et filles" aria-pressed="true"><i data-icon="layers"></i>Studio</button><button id="expert" title="Mode Expert · limites élargies et saisie libre">Expert</button>
  </div>
  <div class="grow"></div>
  <div class="tools"><button id="undo" aria-label="Annuler" title="Annuler (Ctrl + Z)" disabled><i data-icon="undo"></i></button><button id="redo" aria-label="Rétablir" title="Rétablir (Ctrl + Y)" disabled><i data-icon="redo"></i></button></div>
@@ -40,7 +40,7 @@
    <button id="dropLayer" aria-label="Supprimer la branche" title="Supprimer la couche et ses filles"><i data-icon="trash"></i></button>
   </div>
   <div id="layerFoot">
-   <div id="riskSummary"></div><p class="hint" id="layerAlert" role="status" hidden></p>
+
    <button class="btn" id="adapt" hidden>Adapter les motifs</button>
    <button id="masks" class="opening" aria-pressed="true">Modificateurs<span></span></button>
    <button id="stlView" class="btn" title="Calculer le corps imprimé et ses logements">Voir le STL du bijou</button>
@@ -52,7 +52,7 @@
   </div>
   <div class="vtop">
    <div class="drop">
-    <button class="panel" id="viewBtn" aria-haspopup="true" aria-expanded="false"><i data-icon="cube"></i><span>Perspective</span><i data-icon="down"></i></button>
+    <div class="panel segments" id="viewModes" aria-label="Affichage"><button id="viewBtn" aria-pressed="true">3D</button><button id="unfold" aria-pressed="false" title="Dérouler le bijou à plat">2D</button></div>
     <div id="menu" class="panel" hidden></div>
    </div>
    <div class="panel tools"><button id="grid" aria-label="Grille" title="Afficher ou masquer la grille" aria-pressed="true"><i data-icon="grid"></i></button>
@@ -60,6 +60,12 @@
     <button id="ruler" aria-label="Vue cotée" title="Vue cotée du diamètre et de l’ouverture" aria-pressed="false"><i data-icon="ruler"></i></button></div>
   </div>
   <div id="axis" title="Choisir un axe de vue"></div>
+  <div id="alertOverlay" hidden>
+   <div id="expertWarning" role="status" hidden>Expert · risques d’impression accrus</div>
+   <button id="alertHead" aria-expanded="true" title="Réduire ou développer les alertes"><span>Alertes</span><span id="alertCount" hidden>0</span></button><div id="riskSummary"></div>
+   <div id="layerAlert" role="status" hidden></div>
+   <button class="btn" id="autoFix" hidden>Correction automatique</button>
+  </div>
   <div class="vbottom">
    <button id="swatches" class="panel" title="Choisir les couleurs des pièces" aria-label="Palette de couleurs"><span id="colorsMini"></span><span>Couleurs</span></button>
    <div class="tools panel" id="zoomTools">
@@ -69,18 +75,19 @@
     <i class="rule"></i>
     <button id="center" title="Recentrer la vue (double-clic)" aria-label="Recentrer la vue"><i data-icon="focus"></i></button>
    </div>
-   <div class="panel" id="tryGroup">
-    <button id="try" aria-pressed="false" aria-label="Poignet" title="Afficher ou retirer le poignet"><i data-icon="wrist"></i><span>Poignet</span></button>
-    <button id="tune" title="Régler le tour de poignet" aria-label="Régler le tour de poignet" hidden><i data-icon="sliders"></i></button>
+   <div class="panel" id="tryGroup"><select id="bodyZone" aria-label="Zone du mannequin"><option value="bracelet">Bras</option><option value="collier">Cou</option></select>
+    <button id="try" aria-pressed="false" aria-label="Mannequin du bras" title="Afficher ou retirer le mannequin du bras"><i data-icon="wrist"></i><span>Bras</span></button>
+    <button id="tune" title="Régler le tour de bras" aria-label="Régler le tour de bras" hidden><i data-icon="sliders"></i></button>
    </div>
    <div class="tools panel" id="expandTools"><button id="expand" title="Agrandir l’aperçu" aria-label="Agrandir l’aperçu"><i data-icon="expand"></i></button></div>
   </div>
   <div id="wristPanel" class="panel" hidden>
-   <div class="heading"><h2>Repère de poignet</h2><button class="close" id="closeWrist" title="Réduire" aria-label="Réduire"><i data-icon="x"></i></button></div>
+   <div class="heading"><h2 id="wristTitle">Repère de bras</h2><button class="close" id="closeWrist" title="Réduire" aria-label="Réduire"><i data-icon="x"></i></button></div>
    <div class="segments"><button id="female">Femme</button><button id="male">Homme</button></div>
-   <div class="row"><label for="cm">Tour de poignet</label><div class="val"><input id="cm" type="number" step=".1" min="10" max="30" inputmode="decimal"><span>cm</span></div>
-   <input type="range" min="10" max="30" step=".1" id="circumference" aria-label="Régler le tour de poignet"></div>
+   <div class="row"><label for="cm" id="cmLabel">Tour de bras</label><div class="val"><input id="cm" type="number" step=".1" min="10" max="30" inputmode="decimal"><span>cm</span></div>
+   <input type="range" min="10" max="30" step=".1" id="circumference" aria-label="Régler le tour de bras"></div>
    <label id="toneLine">Teinte de peau<input type="color" id="skin" value="#b59384"></label>
+   <div class="bodyProfiles"><label for="bodyProfile">Profil corporel</label><select id="bodyProfile"><option value="">Aucun profil enregistré</option></select><div class="profileSave"><input id="bodyProfileName" type="text" maxlength="32" placeholder="Nom du profil" aria-label="Nom du profil corporel"><button type="button" class="btn" id="saveBodyProfile">Enregistrer</button><button type="button" class="btn" id="deleteBodyProfile" hidden>Supprimer</button></div></div>
    <p id="wristInfo"></p><small>Gabarit indicatif exclu de l’export.</small>
   </div>
   <button id="backEdit" class="panel" hidden>← Retour au montage</button>
@@ -120,6 +127,8 @@
       <div id="typePanel">
        <label for="lettering">Texte</label><input id="lettering" type="text" maxlength="24" autocomplete="off" spellcheck="false">
        <label for="typeface">Police</label><select id="typeface"></select>
+       <div class="fontTools"><button type="button" class="btn" id="fontImport">Importer</button><button type="button" class="btn" id="fontImpact" title="Utiliser la police Impact installée sur Windows">Impact</button><button type="button" class="btn" id="fontItalic" aria-pressed="false" title="Incliner géométriquement cette couche de texte">Italique</button><button type="button" class="btn" id="fontRemove" title="Retirer la police locale" aria-label="Retirer la police locale" hidden>×</button></div>
+       <input type="file" id="fontFile" accept=".ttf,.otf,font/ttf,font/otf" hidden>
       </div>
       <div id="geometry"></div>
      </div>
@@ -155,7 +164,7 @@
       <div class="subhead"><h2>Répartition</h2><span id="total"></span></div>
       <label id="parentLine">Mère<select id="parentLayer"></select></label>
       <div id="childLayout">
-       <div class="segments" id="placeMode" role="group" aria-label="Disposition des filles"><button data-mode="on">Sur la mère</button><button data-mode="around">Autour</button><button data-mode="between">Intercalé</button></div>
+       <div class="segments" id="placeMode" role="group" aria-label="Disposition des filles"><button data-mode="on">Sur la mère</button><button data-mode="around">Autour</button><button data-mode="between">Intercalé</button><button data-mode="sides">De chaque côté</button></div>
        <p id="placeHint" class="hint"></p>
       </div>
       <div class="segments" id="placement"><button data-policy="all">Toutes</button><button data-policy="every">1 sur N</button><button data-policy="single">Une seule</button></div>
@@ -167,16 +176,23 @@
       <button class="opening" id="overlap" aria-pressed="false">Autoriser la superposition<span></span></button>
      </div>
      <div class="inspectGroup"><h2>Position</h2><div id="offsets"></div></div>
+     <div class="inspectGroup macro" id="macroPanel" hidden>
+      <div class="subhead"><h2>Macro</h2><span id="macroTotal"></span></div>
+      <button class="opening" id="macroOn" aria-pressed="false">+ Macro<span></span></button>
+      <p class="hint" id="macroHint"></p>
+      <label id="waveLabel">Vague sur <select id="waveTarget"><option value="axial">Décalage axial</option><option value="size">Taille</option><option value="h">Relief</option></select></label><div id="macroFields"></div>
+      <button class="btn macroButton" id="dissociate" hidden>Dissocier en filles indépendantes</button>
+     </div>
     </div>
    </section>
    <section id="designPage">
    <div class="section-title"><h1>Bijou</h1><div class="grow"></div><button id="help" title="Dimensions et conseils d’impression" aria-label="Dimensions et conseils d’impression"><i data-icon="info"></i></button><button id="reset" title="Réinitialiser les paramètres de ce modèle" aria-label="Réinitialiser les paramètres"><i data-icon="reset"></i></button></div>
    <div class="types" role="group" aria-label="Type de bijou">
-    <button id="bracelet" aria-pressed="true"><i data-icon="bracelet"></i>Bracelet</button>
-    <button id="collier" aria-pressed="false"><i data-icon="collier"></i>Collier</button>
+    <button id="bracelet" aria-pressed="true"><i data-icon="bracelet"></i>Bras</button>
+    <button id="collier" aria-pressed="false"><i data-icon="collier"></i>Cou</button>
    </div>
    <div class="group" id="dimensions">
-    <div class="subhead"><h2>Dimensions</h2><button id="isOpen" class="opening" title="Ajouter une ouverture au bracelet" aria-pressed="false">Ouvert<span></span></button></div>
+    <div class="subhead"><h2>Dimensions</h2><button id="isOpen" class="opening" title="Ajouter une ouverture au bras" aria-pressed="false">Ouvert<span></span></button></div>
     <div id="dims"></div>
     <details id="passage" hidden>
      <summary><span>Passage de la main</span><output id="handStatus" for="handSize num-d" aria-live="polite"></output></summary>
@@ -193,8 +209,7 @@
      </div>
     <div id="v8base">
 <label>Structure<select id="structure"><option value="-1" disabled>Relief existant</option><option value="6">Anneau plein</option><option value="3">Maillage croisé</option><option value="4">Maillage hexagonal</option></select></label>
-<label id="rails">Bordure du maillage (mm, 0 auto)<input id="rail" type="number" min="0" step=".1"></label>
-<label id="tips">Arrondi des bouts (mm)<input type="number" id="tipRound" min="0" step=".1"></label></div>
+<div id="rails"></div><div id="tips"></div></div>
 <p id="edgeWarning" class="hint" hidden></p>
    </div>
    <div class="group" id="pattern">
@@ -306,11 +321,37 @@
   </section>
  </div>
 </dialog>
+<dialog id="pocketDialog" aria-labelledby="pocketTitle">
+ <h2 id="pocketTitle"></h2>
+ <p id="pocketIntro"></p>
+ <div id="pocketTotals"></div><small id="partReport"></small>
+ <section id="pocketView">
+  <div class="pocketRow"><select id="pocketSelect" aria-label="Logement à examiner"></select>
+   <div class="segments"><button id="beforePocket">Avant</button><button id="afterPocket">Après</button></div></div>
+  <canvas id="pocketMap" width="900" height="300"></canvas>
+  <small id="pocketLegend"></small>
+  <div class="pocketRow"><strong id="pocketMetric"></strong><small id="pocketDetail"></small></div>
+ </section>
+ <section id="pocketControls">
+  <div class="pocketRow">
+   <label>Profil<select id="flareProfile"><option value="straight">Droit</option><option value="convex">Convexe</option><option value="concave">Concave</option></select></label>
+   <label>Angle (°)<input id="flareAngle" type="number" min="10" max="75" step="1" required></label>
+   <label>Profondeur (mm)<input id="flareDepth" type="number" min="0" max="20" step=".05" required></label>
+  </div>
+  <small>0 mm = toute la profondeur disponible. Une valeur plus faible préserve une partie des flancs droits.</small>
+  <button class="btn" id="previewFlare">Prévisualiser le chanfrein</button>
+ </section>
+ <p role="status" id="pocketMessage"></p>
+ <button class="btn primary" id="flareApply">Chanfreiner les surplombs et exporter</button>
+ <button class="btn" id="pocketContinue">Continuer sans correction · supports dans le trancheur</button>
+ <button class="btn" id="pocketEdit">Retour à l’édition</button>
+</dialog>
 <dialog id="modal"><form id="form">
  <div class="heading"><h2 id="modalTitle"></h2><button type="button" class="close" id="close" aria-label="Fermer"><i data-icon="x"></i></button></div>
  <div id="body"></div>
  <div class="actions"><button type="button" class="btn" id="cancel">Annuler</button><button id="ok" type="submit" class="btn primary"></button></div>
 </form></dialog>
 <div id="toast" role="status" hidden></div>
+<script src="vendor/opentype.min.js"></script>
 <script type="module" src="app.mjs"></script>
-<dialog id="riskHelp"><form method="dialog"><h2 id="riskTitle"></h2><p id="riskDetail"></p><label><input id="skipRisk" type="checkbox"> Ne plus afficher ce message</label><button class="btn">Compris</button></form></dialog></body></html>
+<dialog id="riskHelp"><form method="dialog"><h2 id="riskTitle"></h2><div id="riskFacts" class="riskFacts" aria-live="polite"></div><p id="riskDetail"></p><label><input id="skipRisk" type="checkbox"> Ne plus afficher ce message</label><button class="btn">Compris</button></form></dialog></body></html>

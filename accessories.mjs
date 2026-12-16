@@ -16,6 +16,18 @@ export function wristSection(ref){
  },0)
  return loop.map(([x,y])=>[x*ref.cm*10/perimeter,y*ref.cm*10/perimeter])
 }
+export function neckSection(ref){
+ const female=ref.sex==='f'
+ const loop=Array.from({length:112},(_,i)=>{
+  const a=TAU*i/112,x=Math.cos(a),y=Math.sin(a)
+  return [x*(1+.018*y),y*(female?.82:.86)*(1-.035*x)+.02*x]
+ })
+ const perimeter=loop.reduce((sum,[x,y],i)=>{
+  const [u,v]=loop[(i+1)%loop.length]
+  return sum+Math.hypot(u-x,v-y)
+ },0)
+ return loop.map(([x,y])=>[x*ref.cm*10/perimeter,y*ref.cm*10/perimeter])
+}
 function lathe(rows,role){
  const n=rows[0].length,verts=rows.flat(),faces=[]
  for(let a=0;a<rows.length-1;a++)for(let j=0;j<n;j++){
@@ -26,19 +38,117 @@ function lathe(rows,role){
  for(let j=1;j<n-1;j++)faces.push([0,j+1,j],[end,end+j,end+j+1])
  return finish(verts,faces,{role})
 }
+// Prévisualisation anatomique uniquement : l'avant-bras et la main sont
+// ajoutés au rendu « porté », jamais dans les pièces imprimables. La section
+// du poignet reste exactement wristSection(ref), sans changer son périmètre.
 export function arm(p,ref){
  const core=wristSection(ref),female=ref.sex==='f'
- const reach=ref.cm*3.9
- const pos=[-1,-.9,-.7,-.45,-.23,-.11,-.06,-.035,0,.03,.075,.09,.11,.14,.18,.25,.32,.38,.42,.55,.72,.86,1]
- const rows=pos.map(u=>core.map(([x,y],i)=>{
-  const a=TAU*i/core.length,width=reach
-  const side=Math.max(0,u),fore=Math.max(0,-u),bone=Math.exp(-((u-.35)**2)/.022)
-  const swell=1+fore*(female?.19:.24)+side*side*(female?.255:.28)
-  const v=x*swell+Math.sign(x)*bone*1.55*(Math.cos(a)**8)+side*side*1.2
-  const q=y*(1+fore*.22+side*.08)+3*side*side*Math.cos(a+.15)
-  const shade=.96-.06*bone-.06*Math.sin(2*a)
-  return p.pose==='flat'?[v,q,p.w/2+width*u,shade]:[v,width*u,plateau(p)-q,shade]
- }))
+ const maxX=Math.max(...core.map(([x])=>Math.abs(x))),maxY=Math.max(...core.map(([,y])=>Math.abs(y)))
+ const unit=ref.cm*10,foreLen=unit*(female?.88:.94),handLen=unit*(female?.98:1.03)
+ const placePoint=(lateral,thick,along,shade=1)=>p.pose==='flat'?[lateral,thick,p.w/2+along,shade]:[lateral,along,plateau(p)-thick,shade]
+ const ring=(cx,cy,cz,rx,ry,count=12,shade=1,e1=[1,0,0])=>{
+  const out=[]
+  for(let i=0;i<count;i++){
+   const t=TAU*i/count,c=Math.cos(t),s=Math.sin(t)
+   out.push(placePoint(cx+e1[0]*rx*c,cy+ry*s,cz+e1[2]*rx*c,shade))
+  }
+  return out
+ }
+ // Avant-bras : section exacte au poignet, ventre musculaire puis élégissement
+ // progressif vers le coude.
+ const foreRows=[core.map(([x,y],i)=>{
+  const t=TAU*i/core.length
+  return placePoint(x,y,0,.96-.05*Math.sin(2*t))
+ })]
+ for(const u of [-.035,-.09,-.16,-.25,-.35,-.46,-.57,-.68,-.78,-.87,-.94,-1]){
+  const s=-u,bulge=Math.exp(-(((s-.42)/.27)**2))
+  const sx=1+.12*s+.13*bulge+.04*s*s,sy=1+.10*s+.12*bulge
+  foreRows.push(core.map(([x,y],i)=>{
+   const t=TAU*i/core.length,bone=Math.exp(-(((s-.5)/.2)**2))
+   const ridge=Math.sign(x)*Math.max(0,Math.abs(x)/maxX-.55)*maxX*.07*bone
+   const shade=.95-.07*bulge-.05*Math.sin(2*t)
+   return placePoint(x*sx+ridge,y*sy,s*-foreLen,shade)
+  }))
+ }
+ const forearm=lathe(foreRows.reverse(),5)
+ // Paume : transition douce du poignet vers la ligne des articulations.
+ const knuckleZ=handLen*.54,halfWk=maxX*1.36
+ const palmRows=[core.map(([x,y],i)=>{
+  const t=TAU*i/core.length
+  return placePoint(x,y,0,.96-.05*Math.sin(2*t))
+ })]
+ for(const [f,sx,sy] of [[.08,.99,.97],[.16,1,.94],[.27,1.08,.88],[.4,1.2,.82],[.52,1.3,.77],[.65,1.34,.69],[.78,1.35,.61],[.86,1.36,.55],[.92,1.35,.49],[.96,1.31,.41],[.99,1.21,.31],[1.02,1.04,.2],[1.035,.74,.1]]){
+  palmRows.push(core.map(([x,y],i)=>{
+   const u=x/maxX,t=TAU*i/core.length
+   const spread=Math.sin(Math.PI*f)
+   const pad=Math.exp(-((f-.52)**2)/.044-((u-.55)**2)/.16)
+   const bulge=1+.22*u*u*Math.min(1,2*f)
+   const ridge=Math.max(0,Math.cos((u+.2)*Math.PI*2.7))**4*f
+   const lateral=x*sx+maxX*.11*spread
+   const thick=y*sy*bulge+Math.sign(y)*ridge*1.1+pad*maxY*.22+f*f*u*u*2
+   return placePoint(lateral,thick,f*knuckleZ*(1-.09*u*u*f),.95-.04*Math.sin(2*t))
+  }))
+ }
+ const palm=lathe(palmRows,5)
+ // Quatre doigts et pouce : capsules fuselées avec extrémités arrondies.
+ const fingers=[]
+ const specs=[
+  {s:.70,len:.46,r:.056,bend:.12,splay:.12},
+  {s:.225,len:.50,r:.057,bend:.16,splay:.018},
+  {s:-.24,len:.468,r:.054,bend:.21,splay:-.065},
+  {s:-.66,len:.375,r:.046,bend:.27,splay:-.15}
+ ]
+ for(const spec of specs){
+  const length=spec.len*handLen,rows=[]
+  for(const f of [-.22,-.13,-.06,0,.08,.2,.3,.38,.42,.46,.54,.62,.68,.72,.78,.85,.9,.94,.97,.99,.999]){
+   const tip=Math.sqrt(1-Math.max(0,(f-.9)/.1)**2)
+   const joint=Math.exp(-(((f-.42)/.055)**2))+Math.exp(-(((f-.7)/.046)**2))
+   const r=spec.r*handLen*(1-.26*f+.065*joint)*tip*(f<0?1+f*2:1)
+   const cx=(spec.s+spec.splay*f+.018*Math.sin(f*3))*halfWk
+   const cy=spec.bend*length*(Math.max(0,f-.15)+Math.max(0,f-.45)+Math.max(0,f-.72))+spec.s**2*2
+   const cz=knuckleZ*(.97-.08*spec.s**2)+length*f
+   rows.push(ring(cx,cy,cz,r,r*.91,24,.97-.04*joint))
+  }
+  fingers.push(lathe(rows,5))
+ }
+ const thumbRows=[]
+ const thumbLen=handLen*(female?.39:.41),thumbBaseX=halfWk*.62,thumbBaseZ=handLen*.17
+ const dirX=.72,dirZ=.69
+ for(let j=0;j<=18;j++){
+  const f=j/18
+  const tip=Math.sqrt(Math.max(.06,1-Math.max(0,(f-.7)/.3)**2))
+  const r=handLen*(.09-.043*f)*tip
+  const cx=thumbBaseX+dirX*thumbLen*f-thumbLen*.10*f*f
+  const cy=maxY*(.22+.61*f)
+  const cz=thumbBaseZ+dirZ*thumbLen*f
+  thumbRows.push(ring(cx,cy,cz,r,r*.89,24,.94,[dirZ,0,-dirX]))
+ }
+ const thumb=lathe(thumbRows,5)
+ return combine([forearm,palm,...fingers,thumb],{role:5})
+}
+// Mannequin de cou : section elliptique exacte au niveau du bijou, léger
+// effilement vers le haut et épaules suggérées sous l'anneau.
+export function neck(p,ref){
+ const core=neckSection(ref),female=ref.sex==='f'
+ const maxX=Math.max(...core.map(([x])=>Math.abs(x)))
+ const unit=ref.cm*10
+ const half=Math.max(74,p.w/2+54)
+ const placePoint=(lateral,thick,along,shade=1)=>p.pose==='flat'?[lateral,thick,p.w/2+along,shade]:[lateral,along,plateau(p)-thick,shade]
+ const rows=[]
+ const count=28
+ for(let i=0;i<=count;i++){
+  const f=i/count,along=-half+2*half*f
+  const level=along/half
+  const shoulder=Math.pow(Math.max(0,-level),2.6)
+  const taper=1-.075*level+.08*Math.max(0,level)**4
+  const sx=taper+shoulder*(female?1.36:1.55),sy=taper+shoulder*.49
+  rows.push(core.map(([x,y],j)=>{
+   const t=TAU*j/core.length
+   const clavicle=shoulder*Math.abs(x)*.04
+   const shade=.96-.035*Math.sin(2*t)-.04*Math.exp(-Math.pow((along+half)/(unit*.14),2))
+   return placePoint(x*sx,y*sy+clavicle,along,shade)
+  }))
+ }
  return lathe(rows,5)
 }
 function pin(x,y,lo,hi,d){
@@ -112,14 +222,17 @@ export function sceneFor(raw,reference=null,masks=true){
  }
  const meta={p,step:main.step,actualH:main.actualH,rad:main.rad}
  const printable=pieces.length===1?main:combine(pieces,meta)
- const fit=reference&&p.type==='bracelet'&&reference.on
+ const fit=reference&&(p.type==='bracelet'||p.type==='collier')&&reference.on
  const ghosts=masks?layout.groups.filter(g=>['mask','cut'].includes(g.a.use)).flatMap(g=>g.items.map(t=>t.mesh)):[]
- const out=fit||ghosts.length?combine([...pieces,...ghosts,...(fit?[arm(p,reference)]:[])],meta):printable
+ const body=fit?[p.type==='collier'?neck(p,reference):arm(p,reference)]:[]
+ const out=fit||ghosts.length?combine([...pieces,...ghosts,...body],meta):printable
  out.layout=layout;out.masks=masks
  out.printSize=printable.size;out.printVolume=printable.volume
  out.reference=fit?reference:null
  out.pinCount=pieces.filter(m=>m.role===4).length
- out.overhang=printable.normals.reduce((count,n,i)=>count+Number(n[2]<-Math.cos(p.angle*Math.PI/180)-1e-5&&printable.faces[i].some(j=>printable.verts[j][2]>.01)),0)
+ out.separateRoles=layout.groups.filter(g=>g.a.use==='part'||g.items.some(t=>t.mount)).map(g=>g.role)
+ const support=layout.groups.some(g=>g.a.use==="part"&&g.items.length)?combine([main,...layout.groups.filter(g=>["join","piece"].includes(g.a.use)).flatMap(g=>g.items.filter(t=>!t.mount).map(t=>t.mesh))]):printable
+ out.overhang=support.normals.reduce((count,n,i)=>count+Number(n[2]<-Math.cos(p.angle*Math.PI/180)-1e-5&&support.faces[i].some(j=>support.verts[j][2]>.01)),0)
  out.coreEnd=main.coreEnd
  return out
 }

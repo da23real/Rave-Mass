@@ -1,17 +1,23 @@
 import {plateau} from './geometry.mjs'
-import {home,paintModel,frame,initialView} from './studio.mjs'
+import {home,paintModel,frame,initialView,unroll} from './studio.mjs'
+import {serializeLocalFonts} from './profiles.mjs'
 import {icon} from './icons.mjs'
 const $=id=>document.getElementById(id)
 const view=$('view'), canvas=$('model'), floor=$('ground'), scene=$('scene')
 let measure=null,selectionMap
-let c={...home},mesh,grid=true,wire=false,timer,raf,version=0,worker,pending,waiting=false
+let c={...home},mesh,grid=true,wire=false,timer,raf,version=0,worker,pending,waiting=false,flat2d=false,unrolled,unrolledSource
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
+function viewMesh(){
+ if(!flat2d||mesh.review)return mesh
+ if(unrolledSource!==mesh){unrolled=unroll(mesh);unrolledSource=mesh}
+ return unrolled
+}
 function precise(seq,w,h,frac){
  const scale=Math.min(2.2,Math.sqrt(2350000/(w*h)))
- const task={seq,p:mesh.p,masks:mesh.masks,review:mesh.review?mesh:null,reference:mesh.reference,warn:mesh.warn,c:{...c},w:Math.round(w*scale),h:Math.round(h*scale),frac,wire}
+ const task={seq,p:mesh.p,masks:mesh.masks,review:mesh.review?mesh:null,reference:mesh.reference,warn:mesh.warn,c:{...c},w:Math.round(w*scale),h:Math.round(h*scale),frac,wire,flat2d:flat2d&&!mesh.review,fonts:serializeLocalFonts().filter(f=>mesh.p.layers?.some(a=>a.font===f.id))}
  if(!worker){
   canvas.width=task.w;canvas.height=task.h
-  paintModel(canvas,mesh,c,false,wire,frac)
+  paintModel(canvas,viewMesh(),c,false,wire,frac)
   return
  }
  if(waiting){pending=task;return}
@@ -35,6 +41,7 @@ function underlay(w,h,frac){
  floor.width=Math.round(w*scale);floor.height=Math.round(h*scale)
  const ctx=floor.getContext('2d')
  ctx.scale(scale,scale)
+ if(flat2d){ctx.clearRect(0,0,w,h);return}
  const {X,Y,Z,sc,project,diam}=frame(mesh,c,w,h,frac)
  const z=0
  if(grid&&Math.abs(c.el)>.04){
@@ -113,7 +120,7 @@ function draw(){
  c.fit=clamp(1-(w<610?121:161)/h,.54,.8)
  const s=Math.min(1.15,Math.sqrt(465000/(w*h)))
  canvas.width=Math.round(w*s);canvas.height=Math.round(h*s)
- selectionMap=paintModel(canvas,mesh,c,true,wire,frac);underlay(w,h,frac);measurements(w,h,frac)
+ selectionMap=paintModel(canvas,viewMesh(),c,true,wire,frac);underlay(w,h,frac);measurements(w,h,frac)
  $('zoom').textContent=Math.round(c.zoom*100)+' %'
  $('minus').disabled=c.zoom<=.3;$('plus').disabled=c.zoom>=4
  const seq=version
@@ -121,28 +128,38 @@ function draw(){
 }
 export function refresh(m,reset=false){
  if(m)mesh=m
- if(reset){stopMeasure();c=initialView(mesh.p,mesh.reference);setLabel('Perspective')}
+ $('unfold').disabled=!!mesh?.review
+ if(mesh?.review&&flat2d)reset=true
+ if(reset){stopMeasure();flat2d=false;c=initialView(mesh.p,mesh.reference);setLabel('3D')}
  version++;clearTimeout(timer)
  if(!raf)raf=requestAnimationFrame(draw)
 }
 const views={
- 'Perspective':{...home},
+ '3D':{...home},
+ '2D déplié à plat':{az:0,el:0,roll:0,perspective:false},
  'Dessus':{az:0,el:Math.PI/2,roll:0,perspective:false},
  'Face':{az:0,el:0,roll:0,perspective:false},
  'Profil':{az:Math.PI/2,el:0,roll:0,perspective:false},
  'Isométrique':{az:.7854,el:.61548,roll:0,perspective:false},
  'Dessous':{az:0,el:-Math.PI/2,roll:0,perspective:false}
 }
-let viewLabel='Perspective'
+let viewLabel='3D'
 function setLabel(name){
  viewLabel=name
- $('viewBtn').querySelector('span').textContent=name
+ $('viewBtn').setAttribute('aria-pressed',String(!flat2d))
+ $('unfold').setAttribute('aria-pressed',String(flat2d))
+ $('grid').disabled=flat2d
  for(const el of $('menu').children)el.classList.toggle('selected',el.dataset.view===name)
+ $('axis').hidden=flat2d
+ $('ground').hidden=flat2d
+ $('ruler').disabled=flat2d
+ if(flat2d)$('rulerOverlay').hidden=true
 }
 function stopMeasure(){
  measure=null;$('ruler').setAttribute('aria-pressed',false)
 }
 $('ruler').onclick=()=>{
+ if(flat2d)return
  if(measure){
   c=measure.c;setLabel(measure.label);stopMeasure()
  }else{
@@ -154,7 +171,9 @@ $('ruler').onclick=()=>{
 }
 function changeView(key){
  stopMeasure()
- Object.assign(c,key==='Perspective'?initialView(mesh.p,mesh.reference):views[key],{x:0,y:0,zoom:1})
+ if(key==='3D'){flat2d=false;Object.assign(c,initialView(mesh.p,mesh.reference),{x:0,y:0,zoom:1})}
+ else if(key==='2D déplié à plat'){flat2d=true;Object.assign(c,{az:0,el:Math.PI/2,roll:0,perspective:false,x:0,y:0,zoom:1})}
+ else{flat2d=false;Object.assign(c,views[key],{x:0,y:0,zoom:1})}
  setLabel(key);refresh()
 }
 function toggleMenu(show){$('menu').hidden=!show;$('viewBtn').setAttribute('aria-expanded',show)}
@@ -162,7 +181,8 @@ for(const name of Object.keys(views)){
  const btn=document.createElement('button')
  btn.dataset.view=name;btn.textContent=name;btn.onclick=()=>{changeView(name);toggleMenu(false)};$('menu').append(btn)
 }
-$('viewBtn').onclick=()=>toggleMenu($('menu').hidden)
+$('viewBtn').onclick=()=>changeView('3D')
+$('unfold').onclick=()=>{if(mesh.review)return;changeView('2D déplié à plat')}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.drop'))toggleMenu(false)})
 $('axis').onclick=e=>{
  const ax=e.target.closest('g')?.dataset.ax
@@ -174,7 +194,7 @@ function zoom(f){c.zoom=clamp(f,.3,4);refresh()}
 $('plus').onclick=()=>zoom(c.zoom+.15)
 $('minus').onclick=()=>zoom(c.zoom-.15)
 $('zoom').onclick=()=>{c.x=c.y=0;zoom(1)}
-$('center').onclick=()=>changeView('Perspective')
+$('center').onclick=()=>changeView(flat2d?'2D déplié à plat':'3D')
 function expand(){
  const large=scene.classList.toggle('large')
  $('expand').innerHTML=icon(large?'closeview':'expand')
@@ -189,15 +209,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){
 function orbit(x,y){
  stopMeasure()
  c.az-=x*.009;c.el=clamp(c.el+y*.008,-Math.PI/2,Math.PI/2)
- setLabel(c.perspective?'Perspective':'Orthographique')
+ setLabel(c.perspective?'3D':'Orthographique')
  refresh()
 }
 const pts=new Map()
 view.oncontextmenu=e=>e.preventDefault()
-view.ondblclick=()=>changeView('Perspective')
+view.ondblclick=()=>changeView(flat2d?'2D déplié à plat':'3D')
 view.onpointerdown=e=>{
  view.setPointerCapture(e.pointerId)
- pts.set(e.pointerId,{fromX:e.clientX,fromY:e.clientY,x:e.clientX,y:e.clientY,pan:e.button===2||e.button===1||e.shiftKey})
+ pts.set(e.pointerId,{fromX:e.clientX,fromY:e.clientY,x:e.clientX,y:e.clientY,pan:flat2d||e.button===2||e.button===1||e.shiftKey})
 }
 view.onpointermove=e=>{
  const a=pts.get(e.pointerId);if(!a)return
@@ -216,7 +236,7 @@ view.onpointermove=e=>{
 view.onpointercancel=view.onlostpointercapture=e=>pts.delete(e.pointerId)
 view.onpointerup=e=>{
  const a=pts.get(e.pointerId)
- if(a&&!a.pan&&pts.size===1&&selectionMap?.hit&&Math.hypot(e.clientX-a.fromX,e.clientY-a.fromY)<4){
+ if(a&&(flat2d||!a.pan)&&pts.size===1&&selectionMap?.hit&&Math.hypot(e.clientX-a.fromX,e.clientY-a.fromY)<4){
   const r=view.getBoundingClientRect(),m=selectionMap
   const idx=m.hit[Math.floor((e.clientY-r.top)*m.height/r.height)*m.width+Math.floor((e.clientX-r.left)*m.width/r.width)]
   if(idx>=7)view.dispatchEvent(new CustomEvent('selectlayer',{detail:mesh.p.layers[idx-7].id}))
@@ -226,9 +246,13 @@ view.onpointerup=e=>{
 view.addEventListener('wheel',e=>{e.preventDefault();zoom(c.zoom*Math.exp(-e.deltaY*(e.deltaMode?.035:.00135)))},{passive:false})
 view.onkeydown=e=>{
  const dirs={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,10],ArrowDown:[0,-10]}
- if(dirs[e.key]){e.preventDefault();orbit(...dirs[e.key])}
+ if(dirs[e.key]){
+  e.preventDefault()
+  if(flat2d){c.x=clamp(c.x+dirs[e.key][0]/view.clientWidth,-.55,.55);c.y=clamp(c.y+dirs[e.key][1]/view.clientHeight,-.55,.55);refresh()}
+  else orbit(...dirs[e.key])
+ }
  if(e.key==='+'||e.key==='=')zoom(c.zoom+.15)
  if(e.key==='-')zoom(c.zoom-.15)
- if(e.key==='Home')changeView('Perspective')
+ if(e.key==='Home')changeView('3D')
 }
 new ResizeObserver(()=>refresh()).observe(scene)

@@ -10,22 +10,24 @@ function upgrade(raw,v){
 import {collection} from './collection.mjs'
 import {presets,motifs,normalize,limits,isSmooth,multi} from './geometry.mjs'
 import {initialView,paintModel} from './studio.mjs'
-import {sceneFor,wristSection} from './accessories.mjs'
+import {sceneFor,wristSection,neckSection} from './accessories.mjs'
 import {makeFile,zip} from './export.mjs'
 import {refresh} from './viewer.mjs'
 import {editor} from './editor.mjs'
 import {normalizeLayers,example,starExample,echoExample} from './layers.mjs'
+import {restoreLocalFonts} from './profiles.mjs'
 import {icon} from './icons.mjs'
 const $=id=>document.getElementById(id)
 for(const el of document.querySelectorAll('[data-icon]'))el.outerHTML=icon(el.dataset.icon)
 const fmt=(n,d=1)=>n.toLocaleString('fr-FR',{maximumFractionDigits:d})
-const nameOf=p=>p.custom||((p.type==='bracelet'?'Bracelet ':'Collier ')+p.name)
+const nameOf=p=>p.custom||((p.type==='bracelet'?'Bras ':'Cou ')+p.name)
 function read(key,fallback){
  try{return JSON.parse(localStorage.getItem('facette.'+key))??fallback}catch{return fallback}
 }
 function write(key,data){
  try{localStorage.setItem('facette.'+key,JSON.stringify(data));return true}catch{return false}
 }
+restoreLocalFonts(read('localFonts',[]))
 let toastTimer
 function toast(message){
  clearTimeout(toastTimer)
@@ -36,10 +38,43 @@ let library=read('library',[]), shelfTab='presets'
 presets.push(example(presets[6]),starExample(presets[6]),echoExample(presets[6]))
 let masks=true,studio,reviewing=false
 presets.push(...collection(presets[6]))
-const order=[13,14,15,16,22,17,18,19,20,21,12,11,6,7,1,8,10,9,0,2,3,4,5]
+const order=[13,14,15,16,22,23,24,17,18,19,20,21,12,11,6,7,1,8,10,9,0,2,3,4,5].filter(i=>presets[i].shape!==5)
 let p=normalize(presets[13]),base=structuredClone(p),selected='p13'
 let mesh,back=[],forward=[],previous=null
-let wrist={on:false,sex:'m',cm:17,skin:'#b59384'}, showHeat=false, chosen='body'
+const bodyRange=type=>type==='collier'?[25,50]:[10,30]
+const defaultCm=type=>type==='collier'?{m:39,f:34}:{m:17,f:15.5}
+const clampCm=(type,value)=>{
+ const [min,max]=bodyRange(type)
+ return Math.round(Math.max(min,Math.min(max,Number(value)||min))*10)/10
+}
+const savedBody=read('body',{})
+const bodyRefs={
+ bracelet:{on:false,cm:17,manual:false},
+ collier:{on:false,cm:39,manual:false}
+}
+for(const type of ['bracelet','collier']){
+ const saved=savedBody?.refs?.[type]
+ if(saved&&Number.isFinite(saved.cm))bodyRefs[type]={on:saved.on===true,cm:clampCm(type,saved.cm),manual:saved.manual===true}
+}
+let bodyProfiles=Array.isArray(read('bodyProfiles',[]))?read('bodyProfiles',[]):[]
+const baseKeys=['d','open','n','w','t','h','edge','shape','profile','g','angle','tipWidth','tipRound','rail','pose','pins','gap','neck','alternate']
+const dimensions=model=>Object.fromEntries(baseKeys.filter(k=>typeof model[k]==='string'||Number.isFinite(model[k])).map(k=>[k,model[k]]))
+function useBody(type){
+ Object.assign(wrist,bodyRefs[type])
+ $('skin').value=wrist.skin
+}
+let wrist={...bodyRefs.bracelet,sex:savedBody?.sex==='f'?'f':'m',skin:/^#[0-9a-f]{6}$/i.test(savedBody?.skin||'')?savedBody.skin:'#b59384'}, showHeat=false, chosen='body'
+function saveBody(){
+ bodyRefs[p.type]={on:wrist.on,cm:wrist.cm,manual:wrist.manual}
+ write('body',{sex:wrist.sex,skin:wrist.skin,refs:bodyRefs})
+}
+function updateBodyProfiles(select=null){
+ const menu=$('bodyProfile'),keep=select??menu.value
+ menu.replaceChildren(new Option(bodyProfiles.length?'Choisir un profil':'Aucun profil enregistré',''))
+ for(const [i,profile] of bodyProfiles.entries())menu.add(new Option(profile.name,String(i)))
+ menu.value=keep&&bodyProfiles[Number(keep)]?String(keep):''
+ $('deleteBodyProfile').hidden=!menu.value
+}
 function press(id,state){$(id).setAttribute('aria-pressed',String(!!state))}
 function page(key){
  for(const tab of ['design','layer','color','print']){
@@ -57,7 +92,7 @@ function end(){
  if(!previous)return
  if(JSON.stringify(previous)!==JSON.stringify(snapshot())){
   back.push(previous)
-  if(back.length>60)back.shift()
+  if(back.length>2)back.shift()
   forward=[];undoButtons()
  }
  previous=null
@@ -71,7 +106,7 @@ function restore(from,to){
  to.push(snapshot())
  const entry=from.pop()
  const reset=p.pose!==entry.p.pose||p.type!==entry.p.type
- p=entry.p;base=entry.base;selected=entry.selected
+ p=entry.p;base=entry.base;selected=entry.selected;useBody(p.type)
  sync(reset);undoButtons()
 }
 function undoButtons(){$('undo').disabled=!back.length;$('redo').disabled=!forward.length}
@@ -90,9 +125,11 @@ document.addEventListener('keydown',e=>{
  }
 })
 const fields={
- d:['Diamètre intérieur','Diamètre libre à l’intérieur du bijou. Sur un bracelet fermé, prévois le passage de la main.'],
+ d:['Diamètre intérieur','Diamètre libre à l’intérieur du bijou. Sur un bras fermé, prévois le passage de la main.'],
  open:['Ouverture','Passage libre entre les deux extrémités, mesuré en ligne droite au bord intérieur.'],
  t:['Épaisseur','Épaisseur radiale de l’anneau de base, hors relief.'],
+ rail:['Bordure','Largeur de la bordure du maillage. 0 pour le réglage automatique.'],
+ tipRound:['Arrondi des bouts','Rayon du contour aux deux extrémités du torque.'],
  edge:['Chanfrein','Rayon ou chanfrein sur les quatre bords de la section.'],
  w:['Largeur','Largeur du bijou dans l’axe de l’anneau.'],
  n:['Répétitions','Nombre de motifs sur la partie pleine du tour.'],
@@ -107,7 +144,7 @@ const fields={
 }
 const controls={}
 const units=k=>['n','pins','alternate'].includes(k)?'':k==='angle'?'°':' mm'
-const zones={edge:'dims',d:'dims',open:'dims',t:'dims',w:'dims',angle:'angleBox',pins:'pinFields',neck:'pinFields',gap:'pinFields',alternate:'sequence'}
+const zones={rail:'rails',tipRound:'tips',edge:'dims',d:'dims',open:'dims',t:'dims',w:'dims',angle:'angleBox',pins:'pinFields',neck:'pinFields',gap:'pinFields',alternate:'sequence'}
 function announceChanged(old,key,requested){
  const adjusted=Object.keys(fields).filter(k=>k!==key&&old[k]!==p[k])
  if(key&&Math.abs(requested-p[key])>.001)adjusted.unshift(key)
@@ -131,6 +168,7 @@ for(const [key,[label,info]] of Object.entries(fields)){
  num.onfocus=()=>num.select()
  num.onchange=()=>{
   const requested=num.valueAsNumber,old={...p}
+  if(p.expert&&['d','t'].includes(key)&&requested+(key==='d'?2*p.t:p.d/2)>16000){num.value=p[key];toast('Circonférence excessive pour le maillage.');return}
   if(!Number.isFinite(requested)){num.value=p[key];return}
   edit(()=>p=normalize({...p,[key]:requested}))
   announceChanged(old,key,requested)
@@ -167,8 +205,9 @@ hand.onkeydown=e=>{if(e.key==='Enter')hand.blur()}
 $('lang').addEventListener('change',()=>queueMicrotask(updatePassage))
 for(const b of $('baseSlope').children)b.onclick=()=>edit(()=>{p.profile=b.dataset.slope})
 for(const [i,name] of motifs.entries()){
+ if(i===5)continue
  const b=document.createElement('button')
- b.title=name;b.setAttribute('aria-label',name);b.innerHTML=icon('p'+i)
+ b.dataset.shape=String(i);b.title=name;b.setAttribute('aria-label',name);b.innerHTML=icon('p'+i)
  b.onclick=()=>{
   const old={...p}
   edit(()=>{
@@ -237,25 +276,40 @@ function syncColors(){
  $('piecesHint').textContent=!multi(p)?(p.shape===6?'Cette forme est monobloc.':'La pointe est une pièce distincte en 3MF et en ZIP.'):(p.partMode==='each'?'Chaque relief aura sa propre pièce pour le trancheur.':'Les reliefs de même série forment une pièce commune.')
 }
 function fitWrist(){
- const loop=wristSection(wrist)
+ const loop=p.type==='collier'?neckSection(wrist):wristSection(wrist)
  const width=Math.max(...loop.map(a=>a[0]))-Math.min(...loop.map(a=>a[0]))
  const extra=p.d-2*Math.max(...loop.map(([x,y])=>Math.hypot(x,y)))
  $('wristInfo').textContent='Largeur estimée '+fmt(width)+' mm · '+(extra<0?'Contact possible au centre':'Marge radiale au centre ≈ '+fmt(extra/2)+' mm')
  $('wristInfo').classList.toggle('warning',extra<0)
 }
 function updateWrist(){
- const on=wrist.on&&p.type==='bracelet'
- $('tryGroup').hidden=p.type!=='bracelet'
+ const collar=p.type==='collier',on=wrist.on
+ const part=collar?'Cou':'Bras',which=collar?'cou':'bras'
+ $('tryGroup').hidden=false
+ $('bodyZone').value=p.type
  $('tune').hidden=!on
  if(!on)$('wristPanel').hidden=true
+ $('try').querySelector('span').textContent=part
+ $('try').setAttribute('aria-label','Mannequin du '+which)
+ $('try').title='Afficher ou retirer le mannequin du '+which
+ $('tune').title='Régler le tour de '+which
+ $('tune').setAttribute('aria-label','Régler le tour de '+which)
+ $('wristTitle').textContent='Repère de '+which
+ $('cmLabel').textContent=collar?'Tour de cou':'Tour de poignet'
+ $('skin').value=wrist.skin
+ $('circumference').setAttribute('aria-label','Régler le tour de '+which)
+ const [min,max]=bodyRange(p.type)
+ $('cm').min=min;$('cm').max=max;$('circumference').min=min;$('circumference').max=max
  press('try',on);press('male',wrist.sex==='m');press('female',wrist.sex==='f')
  $('cm').value=wrist.cm;$('circumference').value=wrist.cm
- $('circumference').style.setProperty('--fill',((wrist.cm-10)*5)+'%')
+ $('circumference').style.setProperty('--fill',(100*(wrist.cm-min)/(max-min))+'%')
  if(on)fitWrist()
 }
+$('bodyZone').onchange=e=>$(e.target.value).click()
 $('try').onclick=()=>{
  wrist.on=!wrist.on
- $('wristPanel').hidden=!wrist.on
+ saveBody()
+ $('wristPanel').hidden=true
  if(narrow.matches)window.scrollTo(0,0)
  sync(true)
 }
@@ -263,28 +317,69 @@ $('tune').onclick=()=>{$('wristPanel').hidden=!$('wristPanel').hidden;if(narrow.
 $('closeWrist').onclick=()=>{$('wristPanel').hidden=true}
 for(const id of ['male','female'])$(id).onclick=()=>{
  wrist.sex=id==='male'?'m':'f'
- if(!wrist.manual)wrist.cm=wrist.sex==='m'?17:15.5
+ if(!wrist.manual)wrist.cm=defaultCm(p.type)[wrist.sex]
+ saveBody()
  sync()
 }
 function adjustWrist(e){
- if(e.target.value)wrist.cm=Math.round(Math.max(10,Math.min(30,+e.target.value))*10)/10
- wrist.manual=true;sync()
+ if(e.target.value)wrist.cm=clampCm(p.type,+e.target.value)
+ wrist.manual=true;saveBody();sync()
 }
-$('skin').oninput=e=>{wrist.skin=e.target.value;sync()}
+$('skin').oninput=e=>{wrist.skin=e.target.value;saveBody();sync()}
 $('circumference').oninput=adjustWrist;$('cm').onchange=adjustWrist
 $('cm').onkeydown=e=>{if(e.key==='Enter')$('cm').blur()}
+$('bodyProfile').onchange=()=>{
+ const raw=$('bodyProfile').value,index=Number(raw),profile=raw?bodyProfiles[index]:null
+ $('deleteBodyProfile').hidden=!profile
+ if(!profile)return
+ wrist.sex=profile.sex==='f'?'f':'m'
+ wrist.skin=/^#[0-9a-f]{6}$/i.test(profile.skin||'')?profile.skin:wrist.skin
+ bodyRefs.bracelet.cm=clampCm('bracelet',profile.bracelet)
+ bodyRefs.collier.cm=clampCm('collier',profile.collier)
+ bodyRefs.bracelet.manual=bodyRefs.collier.manual=true
+ wrist.cm=bodyRefs[p.type].cm;wrist.manual=true
+ hand.value=profile.hand||''
+ write('handSize',profile.hand||null);updatePassage()
+ saveBody();sync()
+}
+$('saveBodyProfile').onclick=()=>{
+ const input=$('bodyProfileName'),name=(input.value.trim()||'Profil '+(bodyProfiles.length+1)).slice(0,32)
+ bodyRefs[p.type]={on:wrist.on,cm:wrist.cm,manual:wrist.manual}
+ const profile={name,hand:hand.valueAsNumber>0?hand.valueAsNumber:null,sex:wrist.sex,skin:wrist.skin,bracelet:bodyRefs.bracelet.cm,collier:bodyRefs.collier.cm}
+ const existing=bodyProfiles.findIndex(item=>String(item.name).toLowerCase()===name.toLowerCase())
+ if(existing>=0&&!confirm('Remplacer le profil « '+name+' » ?'))return
+ const next=bodyProfiles.slice()
+ if(existing>=0)next[existing]=profile;else next.push(profile)
+ if(!write('bodyProfiles',next))return
+ bodyProfiles=next
+ input.value=''
+ updateBodyProfiles(String(existing>=0?existing:bodyProfiles.length-1))
+ toast('Profil corporel enregistré · '+name)
+}
+$('deleteBodyProfile').onclick=()=>{
+ const index=Number($('bodyProfile').value)
+ if(!$('bodyProfile').value||!bodyProfiles[index]||!confirm('Supprimer ce profil corporel ?'))return
+ const next=bodyProfiles.slice(),[removed]=next.splice(index,1)
+ if(!write('bodyProfiles',next))return
+ bodyProfiles=next;updateBodyProfiles()
+ toast('Profil corporel supprimé · '+removed.name)
+}
+updateBodyProfiles()
 for(const type of ['bracelet','collier'])$(type).onclick=()=>{
  if(p.type===type)return
+ bodyRefs[p.type]={on:wrist.on,cm:wrist.cm,manual:wrist.manual}
+ const previous=dimensions(p)
+ const coll=type==='collier',next=p.otherBase||{d:coll?146:64,open:coll?110:0,n:p.n}
+ useBody(type)
  edit(()=>{
-  const coll=type==='collier',d=coll?146:64,open=coll?110:0
-  const n=Math.round((2*Math.PI-2*Math.asin(open/d))*(d/2+p.t)/mesh.step)
-  p=normalize({...p,type,d,open,n})
+  p=normalize({...p,...next,type,otherBase:previous})
  })
+ saveBody()
  refresh(mesh,true)
 }
 $('isOpen').onclick=()=>edit(()=>p=normalize({...p,open:p.open?0:Math.round(p.d*.55)}))
 $('reset').onclick=()=>{
- edit(()=>{p={...base}})
+ useBody(base.type);edit(()=>{p={...base}})
  refresh(mesh,true)
  toast('Modèle initial rétabli')
 }
@@ -295,8 +390,7 @@ function sync(resetView=false){
  $('structure').value=[3,4,6].includes(p.shape)?p.shape:-1
  $('rails').hidden=![3,4].includes(p.shape)
  $('tips').hidden=!p.open
- $('rail').max=p.w*.32;$('rail').value=p.rail
- $('tipRound').max=p.w/2;$('tipRound').value=p.tipRound
+ bounds.rail=[0,Math.floor(p.w*32)/100,.01];bounds.tipRound=[0,p.w/2,.01]
  $('riskList').replaceChildren();$('riskSummary').replaceChildren()
  const simple=p.shape===6&&studio.advanced
  $('pattern').hidden=simple
@@ -312,21 +406,26 @@ function sync(resetView=false){
  for(const [key,{row,num,range}]of Object.entries(controls)){
   row.hidden=(key==='edge'&&p.shape!==6)||(key==='open'&&p.open===0)||(key==='tipWidth'&&p.shape!==5)||(['n','g'].includes(key)&&!multi(p))||(key==='h'&&isSmooth(p))
   if(key==='h')row.firstChild.textContent=p.shape===5?'Hauteur de pointe':'Relief'
-  const [min,max,step]=bounds[key]
+  let [min,max,step]=bounds[key]
+  if(p.expert&&['d','t','w','h','n','g','pins','gap'].includes(key)){
+   min=Math.max(1,min*.7);max*=1.5
+   if(step===1){min=Math.ceil(min);max=Math.floor(max)}
+  }
   for(const input of [num,range]){
    input.min=min;input.max=max;input.step=step;input.value=p[key]
   }
-  range.style.setProperty('--fill',100*(p[key]-min)/(max-min||1)+'%')
+  if(p.expert){num.removeAttribute('min');num.removeAttribute('max');num.step='any'}
+  range.style.setProperty('--fill',100*(Number(range.value)-min)/(max-min||1)+'%')
   range.setAttribute('aria-valuetext',fmt(p[key])+units(key))
  }
  updatePassage()
  $('isOpen').hidden=p.type==='collier'||p.pose==='feet'
  $('isOpen').firstChild.textContent=p.open?'Torque':'Torque ouvert'
  $('isOpen').setAttribute('aria-pressed',!!p.open)
- $('isOpen').title=p.open?'Fermer le bracelet':'Ajouter une ouverture au bracelet'
+ $('isOpen').title=p.open?'Fermer l’anneau du bras':'Ajouter une ouverture au bras'
  for(const type of ['bracelet','collier'])$(type).setAttribute('aria-pressed',p.type===type)
  $('motifName').textContent=motifs[p.shape]
- for(const [i,el] of [...$('patterns').children].entries())el.setAttribute('aria-pressed',i===p.shape)
+ for(const el of $('patterns').children)el.setAttribute('aria-pressed',Number(el.dataset.shape)===p.shape)
  press('round',p.profile==='round');press('chamfer',p.profile==='chamfer')
  $('legacy').hidden=p.profile!=='legacy'
  syncColors();updateWrist()
@@ -356,14 +455,14 @@ function sync(resetView=false){
  $('bounds').textContent=mesh.printSize.map(v=>fmt(v)).join(' × ')+' mm'
  $('volume').textContent=fmt(mesh.printVolume/1000)+' cm³'
  $('pinInfo').textContent=mesh.pinCount+' picots, couleur du corps. Teste le diamètre de rupture selon le filament.'
- $('overhangInfo').textContent=mesh.overhang?'Des surfaces sont sous le seuil. Contrôle les appuis dans le trancheur.':'Aucune face du bijou sous le seuil hors plateau.'
+ $('overhangInfo').textContent=mesh.separateRoles?.length?'Corps après découpe et inserts à plat contrôlés lors de la fabrication.':mesh.overhang?'Des surfaces sont sous le seuil. Contrôle les appuis dans le trancheur.':'Aucune face du bijou sous le seuil hors plateau.'
  refresh(mesh,resetView)
 
 }
 function choose(data,id){
  selectRange(null)
  end();start()
- selected=id;p=normalize(data);p.layers=normalizeLayers(p.layers||[]);base=structuredClone(p);studio.open()
+ selected=id;p=normalize(data);useBody(p.type);p.layers=normalizeLayers(p.layers||[]);base=structuredClone(p);studio.open()
  sync(true);end()
 }
 function scrollButtons(){
@@ -491,7 +590,7 @@ let kitPromise
 function prepareKit(){
  if(!kitPromise){
   const model=structuredClone(p)
-  kitPromise=import('./manufacture.mjs').then(({fabricate})=>fabricate(model,'zip')).catch(e=>{kitPromise=null;throw e})
+  kitPromise=import('./manufacture.mjs').then(({fabricate})=>fabricate(model,'zip',{apply:false,angle:45})).catch(e=>{kitPromise=null;throw e})
  }
  return kitPromise
 }
@@ -507,7 +606,7 @@ $('listSTL').onclick=async()=>{
   const pieces=kit.entries.filter(([file])=>/^\d+_.*_x\d+\.stl$/i.test(file))
   pieces.forEach(([file,bytes],i)=>{
    const m=kit.masters[i],b=document.createElement('button')
-   b.className='btn';b.textContent=m.name+' · × '+m.qty+' ↓ STL'
+   const risk=kit.report.parts[i+1];b.className='btn';b.textContent=m.name+' · × '+m.qty+' ↓ STL'+(risk?.area>.001?' · ⚠ Surplomb à plat '+fmt(risk.area,2)+' mm²':'')
    b.style.setProperty('--swatch',p.layers[m.role-7]?.color||p.body);b.title=file;b.onclick=()=>download(bytes,'stl',p,file.split('/').pop())
    panel.append(b)
   })
@@ -557,13 +656,22 @@ for(const btn of formats)btn.onclick=async()=>{
  $('exportStatus').textContent='Préparation du fichier…'
  try{
   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  let prepared,options=null
+  if(f!=='json'&&mesh.layout.groups.some(g=>g.a.use==='part'&&g.items.length)){
+   $('exportStatus').textContent='Contrôle du corps et des inserts à plat…'
+   const {chooseRelief}=await import('./pocket-dialog.mjs')
+   const choice=await chooseRelief(model,await prepareKit(),id=>studio.editSeat(id))
+   if(!choice){$('exportStatus').textContent='';return}
+   prepared=choice.kit;options=choice.options
+   $('exportStatus').textContent='Préparation du fichier…'
+  }
   if(f==='plates'){
    const {platesFile}=await import('./plates.mjs')
-   const result=platesFile(await prepareKit(),Number($('bed').value),zip)
+   const result=platesFile(prepared??await prepareKit(),Number($('bed').value),zip)
    download(result.bytes,'3mf',model,'Rave-Mass-'+result.count+'-plateaux.3mf')
    $('outputs').close();toast('3MF · '+result.count+' plateaux');return
   }
-  const result=f==='kit'?{bytes:zip((await prepareKit()).entries),count:(await prepareKit()).entries.length-1}:f==='json'?{bytes:JSON.stringify({application:'Rave Mass',version:8,software:"8.00",model},null,2)}:await makeFile(model,f)
+  const result=f==='stl'&&prepared?{bytes:prepared.entries[0][1],count:1}:f==='kit'?{bytes:zip(prepared.entries),count:prepared.entries.length-1}:f==='json'?{bytes:JSON.stringify({application:'Rave Mass',version:8,software:"8.04",model},null,2)}:await makeFile(model,f,options)
   download(result.bytes,f,model)
   $('outputs').close()
   toast(f==='json'?'Projet prêt à rouvrir dans Rave Mass':['zip','kit'].includes(f)?'ZIP · '+result.count+' fichier'+(result.count>1?'s':'')+' STL · mm':f.toUpperCase()+' · '+result.count+(result.count===1?' pièce':' pièces')+' · mm')
@@ -585,6 +693,8 @@ $('file').onchange=async e=>{
    if(Object.hasOwn(model,key)&&['string','number'].includes(typeof model[key]))data[key]=model[key]
   }
   if(!['d','w','t','n','h','g','open'].every(key=>Number.isFinite(data[key])))throw Error('data')
+  if(model.otherBase&&typeof model.otherBase==='object')data.otherBase=dimensions(model.otherBase)
+  data.expert=model.expert===true
   data.layers=normalizeLayers(upgrade(model,version).layers)
   choose(normalize(data),'');toast('Projet ouvert · Ctrl + Z pour revenir')
  }catch{toast('Choisis un projet JSON exporté depuis Rave Mass.')}
@@ -609,7 +719,7 @@ async function review(){
   $('backEdit').hidden=false
   press('stlView',true)
   refresh(exact)
- }catch(e){if(source===mesh){$('layerAlert').hidden=false;$('layerAlert').textContent=e.message;toast(e.message)}}
+ }catch(e){if(source===mesh){$('alertOverlay').hidden=false;$('layerAlert').hidden=false;$('layerAlert').textContent=e.message;toast(e.message)}}
  finally{if(source===mesh){$('stlView').disabled=false;$('stlView').textContent=reviewing?'Retour au montage':'Voir le STL du bijou'}}
 }
 let activeRange=null
@@ -634,8 +744,24 @@ document.addEventListener('keydown',e=>{
  range.dispatchEvent(new Event('input',{bubbles:true}))
  range.dispatchEvent(new Event('change',{bubbles:true}))
 })
-studio=editor({get:()=>p,update:layers=>{p={...p,layers}},edit,start,end,sync,page,toast,review,
- clear:()=>choose({...p,shape:6,profile:'chamfer',layers:[],custom:'',name:'Base',alternate:0},'')})
+function highlightLayer(layerId,field){
+ if(!layerId)return
+ const preview=sceneFor(p,wrist,masks)
+ const main=riskBase(p)
+ const ids=new Set(printRisks(main,preview.layout).filter(r=>r.a.id===layerId).flatMap(r=>r.ids))
+ let offset=main.faces.length
+ for(const g of preview.layout.groups){
+  if(['mask','cut'].includes(g.a.use))continue
+  for(const item of g.items){
+   const end=offset+item.mesh.faces.length
+   if(g.a.id===layerId&&(!ids.size||ids.has(item.index+1)))preview.roles.fill(6,offset,end)
+   offset=end
+  }
+ }
+ refresh(preview)
+}
+studio=editor({get:()=>p,replace:value=>{p=value},update:layers=>{p={...p,layers}},edit,start,end,sync,page,toast,review,highlight:highlightLayer,
+ clear:()=>choose({...p,otherBase:undefined,edge:0,tipRound:0,shape:6,profile:'chamfer',layers:[],custom:'',name:'Base',alternate:0},'')})
 studio.open()
 showShelf(library.some(e=>e.id===selected)?'mine':'presets')
 sync(true)
@@ -644,7 +770,7 @@ $('help').onclick=()=>{
  el.className='guide'
  const intro=document.createElement('p')
  intro.className='data'
- intro.textContent='Ø intérieur '+fmt(p.d)+' mm · '+(p.open?'Ouverture '+p.open+' mm':'Bracelet fermé')+' · Largeur '+fmt(p.w)+' mm'
+ intro.textContent='Ø intérieur '+fmt(p.d)+' mm · '+(p.open?'Ouverture '+p.open+' mm':(p.type==='collier'?'Cou toujours ouvert':'Bras fermé'))+' · Largeur '+fmt(p.w)+' mm'
  el.append(intro)
  const notes=[
   ['Logement des filles','La mère détermine les positions. Dans Insert séparé, Creuser dans choisit la pièce à usiner. En automatique, le centre de la fille détermine son support. À profondeur zéro il n’y a pas de logement. Le STL du corps montre les creux du bijou. Vérifie le fichier individuel pour les creux d’une mère imprimée à part.'],
@@ -659,11 +785,11 @@ $('help').onclick=()=>{
   ['Composer dans Studio','Clique sur + Mère pour créer une répétition sur la base. Sélectionne une couche dans la liste ou sur le bijou et clique sur + Fille. Dans Répartition, choisis toutes les mères, une sur N ou une seule. Le rayon permet de répartir plusieurs filles autour de chaque mère. Sur une base à motifs, Corps du bijou puis + Fille suit ses répétitions.'],
   ['Gérer les couches','L’œil désactive la branche dans la vue et à l’export. Les flèches changent l’ordre des couches sœurs. Le menu Mère déplace une branche. La suppression et le changement de modèle sont annulables.'],
   ['Fabriquer','Voir le STL du bijou calcule les fusions et les logements. Le volume brut du montage additionne les solides avant découpe. Le ZIP assemblé conserve toutes les positions. Le ZIP des pièces séparées fournit un exemplaire par variante à coller. Dans Bambu, convertis les volumes MODIFICATEUR en modificateurs avant de trancher. Vérifie le jeu et les appuis par un essai.'],
-  ['Choisir la taille',p.open?'L’ouverture correspond à la distance en ligne droite entre les deux extrémités intérieures. Vérifie le passage avec un gabarit à taille réelle avant d’imprimer une pièce rigide.':'Prévois le passage de la main pour un bracelet fermé. Tu peux aussi activer « Ouvert » pour régler le passage du poignet.'],
+  ['Choisir la taille',p.open?'L’ouverture correspond à la distance en ligne droite entre les deux extrémités intérieures. Vérifie le passage avec un gabarit à taille réelle avant d’imprimer une pièce rigide.':'Prévois le passage de la main pour un bras fermé. Tu peux aussi activer « Ouvert » pour régler le passage du bras.'],
   ['Lire les dimensions','L’épaisseur est celle de la base. Le relief s’ajoute à l’extérieur. L’encombrement indique les dimensions de l’assemblage. Clique sur Voir le STL du bijou pour isoler le corps imprimé. L’espacement se mesure en suivant la courbure de la base.'],
   ['Manipuler l’aperçu','Glisse pour tourner, fais un clic droit maintenu pour déplacer et utilise la molette ou deux doigts pour zoomer. L’icône en forme de règle affiche les cotes. Un double-clic rétablit la perspective.'],
   ['Préparer l’impression','Règle la pose et les surplombs dans Impression. Importe à 100 % en millimètres et respecte la position choisie. Vérifie la voûte, les ponts et la stabilité. Les picots du présentoir sont expérimentaux.'],
-  ['Garder une création','Enregistrer ajoute une copie locale. Exporter → Projet modifiable conserve les réglages dans un fichier que tu peux rouvrir et partager. Le gabarit de poignet reste privé et hors du fichier.']
+  ['Garder une création','Enregistrer ajoute une copie locale. Exporter → Projet modifiable conserve les réglages dans un fichier que tu peux rouvrir et partager. Le gabarit corporel reste privé et hors du fichier.']
  ]
  if(document.documentElement.lang!=='fr')intro.textContent='Ø '+fmt(p.d)+' mm · ↔ '+fmt(p.w)+' mm'
  for(const [title,content] of guide(notes)){
@@ -693,12 +819,47 @@ languages()
 updatePassage()
 
 $('structure').onchange=e=>edit(()=>{p=normalize({...p,shape:+e.target.value,profile:'chamfer'})})
-for(const key of ['rail','tipRound'])$(key).onchange=e=>edit(()=>{p[key]=+e.target.value})
-const riskNames=['Porte-à-faux possible','Motif sans appui détecté','Contact fragile','Motif enterré']
-const riskText=['Une face descendante ou une partie du contour peut manquer de support. Vérifie le tranchage et le chanfrein inférieur.','Les points examinés ne touchent pas le support. Rapproche le motif ou décale-le vers un brin.','Moins de la moitié des points examinés sont en contact. Augmente la liaison.','Le relief recouvre le motif aux points examinés. Augmente sa hauteur ou réduis son enfoncement.']
-function explain(k,next){
+
+const riskNames=['Porte-à-faux sous 45°','Motif sans appui détecté','Contact fragile ou dépassement','Motif enterré']
+const riskText=['Une face descendante sous 45° ou une partie du contour peut manquer de support. Vérifie le tranchage et les chanfreins.','Les points examinés ne touchent pas le support. Rapproche le motif ou décale-le vers un brin.','Moins de la moitié des points examinés sont en contact, ou le motif dépasse du bord ou de l’ouverture. Augmente la liaison ou réduis le dépassement.','Le relief recouvre le motif aux points examinés. Augmente sa hauteur ou réduis son enfoncement.']
+function riskFacts(k,layer){
+ const name=layer?layer.name:'bijou'
+ const common=name+' · pente '+p.angle+'°, relief '+fmt(layer?.h??p.h)+' mm, largeur '+fmt(p.w)+' mm.'
+ if(k===0)return [
+  'Pente de référence 45° · seuil actuel '+p.angle+'°.',
+  layer?name+' · relief '+fmt(layer.h,2)+' mm, chanfrein '+fmt(layer.bevel,2)+' mm.':'Vérifie les reliefs et les bords de la base.',
+  'Un petit dépassement peut laisser des fils affaissés. Un support élevé peut marquer la face inférieure et gêner le ponçage.',
+  'Paramètres à vérifier : angle, relief, chanfrein, pente du profil, pose à plat ou sur présentoir.'
+ ]
+ if(k===1)return [
+  'Support : aucun point de contact fiable détecté sous le motif « '+name+' ».',
+  'Dépassement possible du bord ou de l’ouverture, ou motif trop éloigné du support.',
+  'Paramètres à vérifier : taille, décalage radial, décalage axial, phase, distance et point d’ancrage.',
+  common
+ ]
+ if(k===2)return [
+  'Support : moins de la moitié des points touchent le support, ou contact fragile.',
+  'Dépassement du bord, de l’ouverture ou de la mère ; vérifie la symétrie et le rayon.',
+  'Paramètres à vérifier : taille, axial, phase, distance, nombre de répétitions et chevauchement.',
+  common
+ ]
+ return [
+  'Motif enterré : le relief recouvre le motif aux points examinés.',
+  'Support : le motif peut dépasser sous le plateau ou manquer d’appui vers l’intérieur.',
+  'Paramètres à vérifier : relief, décalage radial, point d’ancrage et épaisseur de la base.',
+  common
+ ]
+}
+function explain(k,next,layer){
  const box=$('riskHelp')
  $('riskTitle').textContent=riskNames[k]
+ const facts=$('riskFacts');facts.replaceChildren()
+ for(const [i,text]of riskFacts(k,layer).entries()){
+  const line=document.createElement('div')
+  line.textContent=text
+  if(i===0)line.className=k===1||k===3?'riskDanger':'riskWarn'
+  facts.append(line)
+ }
  $('riskDetail').textContent=riskText[k]+' Estimation géométrique à vérifier dans le trancheur.'
  $('skipRisk').checked=read('skipRisk'+k,false)
  box.onclose=()=>{write('skipRisk'+k,$('skipRisk').checked);next?.()}
@@ -709,12 +870,23 @@ function showRisks(){
  const list=$('riskList'),seen=new Set(),adapted=new Set()
  list.replaceChildren()
  const risks=printRisks(riskBase(p),mesh.layout)
+ if(!mesh.separateRoles?.length&&mesh.overhang>0&&!risks.some(r=>r.k===0)){
+  const line=document.createElement('button')
+  line.type='button';line.style.color='#ffb358'
+  line.textContent='Paramètres du bijou · '+mesh.overhang+' face(s) à vérifier · pente '+p.angle+'°'
+  line.title='Surplombs estimés sous la pente choisie'
+  line.onclick=()=>explain(0)
+  list.append(line)
+  const locate=line.cloneNode(true);locate.title=line.title;locate.onclick=()=>explain(0)
+  $('riskSummary').append(locate)
+  if(!read('skipRisk0',false))seen.add(0)
+ }
  for(const {k,a,ids,total} of risks){
   const line=document.createElement('button')
   line.type='button';line.style.color=k===1||k===3?'#ff646f':'#ffb358'
   line.textContent=a.name+' · '+riskNames[k]+' · '+ids.length+'/'+total
   line.title='Occurrences '+ids.join(', ')
-  line.onclick=()=>explain(k)
+  line.onclick=()=>explain(k,null,a)
   list.append(line)
   const locate=line.cloneNode(true)
   locate.title='Afficher les occurrences '+ids.join(', ')
@@ -730,7 +902,7 @@ function showRisks(){
     }
    }
    refresh(preview)
-   explain(k)
+   explain(k,null,a)
   }
   $('riskSummary').append(locate)
   if(!read('skipRisk'+k,false))seen.add(k)
@@ -763,7 +935,8 @@ function showRisks(){
   }
   list.append(fix)
  }
+ if($('riskSummary').childElementCount){$('alertOverlay').hidden=false;$('alertHead').hidden=false}
  const queue=[...seen]
- function next(){if(queue.length&&$('outputs').open)explain(queue.shift(),next)}
+ function next(){if(queue.length&&$('outputs').open){const k=queue.shift();explain(k,next,risks.find(r=>r.k===k)?.a)}}
  next()
 }
