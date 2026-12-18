@@ -1,0 +1,24 @@
+.splitExport{display:flex;position:relative;align-items:stretch}
+.splitExport #export{border-radius:8px 0 0 8px;padding-right:10px}
+#moreExport{border-radius:0 8px 8px 0;border-left:1px solid #2224;padding:0 7px;min-width:29px}
+#moreExport svg{width:15px}
+#exportMenu{position:absolute;top:calc(100% + 6px);right:0;min-width:258px;background:#232329;color:#fafafa;border:1px solid #47474f;padding:6px;border-radius:12px;box-shadow:0 12px 24px #0007;z-index:20}
+#exportMenu button{display:block;width:100%;text-align:left;padding:10px;border-radius:6px;font-size:.86rem}
+#exportMenu button:hover,.starter:hover{background:#462b3d;color:#ffa2c9}
+#exportMenu button:nth-child(3){border-top:1px solid #ffffff24}
+#community{width:min(510px,95vw);padding:20px;max-height:90vh;overflow:auto}
+#community[open]{display:flex;flex-direction:column;gap:12px}
+#community>*{flex:none}
+#community p,#community label{font-size:.9rem;line-height:1.55}
+#community textarea,#community input:not([type=checkbox]){background:#101015;border:1px solid #494950;padding:10px;color:inherit;width:100%;border-radius:8px;font:inherit}
+#community input[type=checkbox]{width:16px;height:16px;accent-color:var(--hot);vertical-align:middle}
+#community img{max-height:42vh;object-fit:contain}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choices a{text-decoration:none}
+#shelf .starter{color:var(--hot);border:1px dashed #aa5a83;font-weight:650;font-size:.9rem}
+.photoCard img{width:100%;height:100%;object-fit:cover}
+.photoCard span{position:absolute;inset:auto 0 0;background:#111b;padding:5px}
+.layerActions.tools{padding:4px;gap:0;display:flex}
+.layerActions.tools button{min-width:0;width:auto;padding:2px;flex:1}
+@media(max-width:800px){.advanced #layerPanel{grid-template-areas:'insert tree controls' 'insert tree controls';grid-template-columns:110px minmax(0,1fr) 118px}.layerActions.tools{flex-wrap:wrap}.layerActions.tools button{flex:0 0 25%}.insert{flex-direction:column}.libHead{flex-wrap:wrap;height:auto;gap:5px;padding:4px 0}}
+@media(max-width:540px){.splitExport #export{padding:0;width:30px}.splitExport #export svg:first-child{display:block;width:16px}.libHead .tab{font-size:.72rem}}

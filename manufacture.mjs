@@ -12,8 +12,9 @@ const txt=v=>new TextEncoder().encode(v)
 // Groups are processed in dependency order, independent of the UI selection.
 export async function fabricate(p,target='zip',options=null){
  const report={pockets:[],skipped:0,shortened:0,parts:[],width:p.w,angle:p.angle??45}
+ const preview=target==='preview',surfaces=[]
  const withColors=target==='3mf'||target==='assembly'
- const main=build(p,withColors),layout=resolve(main)
+ const main=build(p,withColors||preview),layout=resolve(main)
  if(layout.error||layout.issue)throw Error(layout.error||layout.issue)
  const {Mesh,Manifold}=kernel,pool=[]
  const keep=s=>{pool.push(s);return s}
@@ -40,7 +41,7 @@ export async function fabricate(p,target='zip',options=null){
  }
  const local=(m,o)=>finish(m.verts.map(pt=>inverse(o,pt)),m.faces)
  try{
-  const owners=new Map()
+  const owners=new Map(),universalCuts=[]
   const plan=['Rave Mass — fabrication en millimètres','00_Corps.stl contient le support du bijou, les reliefs intégrés et les logements.']
   const entries=[],assembly=[],modifiers=[]
   const warning=[...layout.warnings]
@@ -54,8 +55,7 @@ export async function fabricate(p,target='zip',options=null){
    if(!items.length)continue
    if(a.use==='cut'){
     for(const t of items){
-     const rec=owners.get(t.mount)
-     rec.cuts.push(t.mesh);rec.spec.push([g,t.mesh])
+     universalCuts.push({g,mesh:t.tool||t.mesh})
     }
     continue
    }
@@ -111,12 +111,18 @@ export async function fabricate(p,target='zip',options=null){
    }
   }
   const copies=new Map()
+  // One common boolean tool for the bracelet and all separate pieces.
+  const common=universalCuts.length?union(universalCuts.map(t=>solid(t.mesh))):null
+  const shared=common?{solid:common,bounds:common.boundingBox()}:null
   let body=null,bodyShape=null
   for(const record of owners.values()){
    const {key,mesh,add,cuts,spec,masks}=record
    const title=key?key.a.name:'Le bijou'
    let variant
-   if(key&&target==='zip'){
+   // A distant cut should not split identical masters into separate files.
+   const overlaps=other=>mesh.min.every((v,i)=>v<=other.max[i]&&mesh.max[i]>=other.min[i])
+   const affected=common&&(!key||add.length||universalCuts.some(t=>overlaps(t.mesh)))
+   if(key&&target==='zip'&&!affected){
     // Identical bare parts share one master. A different child pattern or
     // pocket set creates a different master, even when the parent ID matches.
     const signature=[key.a.id,key.a.size,key.a.spin,key.a.glyph?.char,key.reflected?'mirror':'direct',key.local.max[2].toFixed(4)].join(':')+'|'+spec.map(([g,m])=>g.a.id+':'+m.verts.map(v=>inverse(key.o,v).map(x=>Math.round(x*1000)).join(',')).join('/')).join('|')
@@ -131,7 +137,8 @@ export async function fabricate(p,target='zip',options=null){
     const tagged=options&&cut.pocket?keep(meshSolid.asOriginal()):meshSolid
     return {cut,t:cut.pocket,solid:tagged,bounds:tagged.boundingBox()}
    })
-   let holes=cuts.length?union(cutters.map(c=>c.solid)):null
+   if(affected)cutters.push(shared)
+   let holes=cutters.length?union(cutters.map(c=>c.solid)):null
    const trim=s=>holes?keep(s.subtract(holes)):s
    const added=new Map()
    for(const [g,m,flush]of add){
@@ -164,7 +171,35 @@ export async function fabricate(p,target='zip',options=null){
    }
    if(options&&cutters.some(c=>c.t))holes=reliefPass({shape,holes,cutters,key,keep,options,report})
    const final=trim(shape)
-   if(!key?.a.glyph)connected(final,title)
+   let convertedFinal=null
+   if(key&&final.isEmpty()&&affected)continue
+   if(key&&target==='zip'&&affected){
+    convertedFinal=convert(final)
+    const localFinal=local(convertedFinal,key.o)
+    const signature='cut:'+key.role+':'+(key.a.glyph?.char||'')+':'+spec.map(([g,m])=>g.role+':'+m.verts.map(v=>inverse(key.o,v).map(x=>Math.round(x*1000))).join('/')).join('|')+':'+localFinal.faces.join('/')+':'+localFinal.verts.map(v=>v.map(x=>Math.round(x*1000)).join(',')).join(';')
+    if(copies.has(signature)){copies.get(signature).qty++;continue}
+    variant={qty:1,item:key};copies.set(signature,variant)
+   }
+   if(!key?.a.glyph){
+    if(affected){
+     const shells=final.decompose()
+     try{report.detached=report.detached||shells.filter(x=>x.volume()>1e-5).length>1}finally{for(const shell of shells)shell.delete()}
+     if(report.detached)warning.push('Coupe de bordure · plusieurs solides. Vérifie les appuis.')
+    }else connected(final,title)
+   }
+   if(preview){
+    const show=(solid,role)=>{
+     if(role>=7&&!p.layers[role-7].enabled)return
+     const visible=trim(solid)
+     if(!visible.isEmpty()&&visible.volume()>1e-6)surfaces.push(convert(visible,role))
+    }
+    if(key)show(original,key.role)
+    else for(const m of main.parts||[main])show(solid(m),m.role||0)
+    for(const [g,{arr,flush}] of added){
+     const layer=union(arr)
+     show(flush?keep(layer.intersect(original)):layer,g.role)
+    }
+   }
    if(!key){bodyShape=final;body=convert(final)}
    if(withColors){
     const result=[]
@@ -191,7 +226,7 @@ export async function fabricate(p,target='zip',options=null){
     assembly.push(...result)
    }
    if(variant){
-    const m=spec.length?local(convert(final),key.o):key.local
+    const m=spec.length||affected?local(convertedFinal||convert(final),key.o):key.local
     const down=m.min[2]
     if(Math.abs(down)>.000001)for(const v of m.verts)v[2]-=down
     variant.m=m
@@ -241,6 +276,6 @@ export async function fabricate(p,target='zip',options=null){
    report.parts.push({name:'Corps',...overhangs(body,report.angle)})
    for(const {item,m,qty} of copies.values())if(m)report.parts.push({name:item.a.name+(item.a.glyph?' '+item.a.glyph.char:''),qty,...overhangs(m,report.angle)})
   }
-  return {report,body,assembly:parts,modifiers,entries,warning,masters:[...copies.values()].map(({item,m,qty})=>({m,qty,role:item.role,name:item.a.name+(item.a.glyph?' '+item.a.glyph.char:'')}))}
+  return {report,body,surfaces,assembly:parts,modifiers,entries,warning,masters:[...copies.values()].map(({item,m,qty})=>({frame:item.o,m,qty,role:item.role,name:item.a.name+(item.a.glyph?' '+item.a.glyph.char:'')}))}
  }finally{for(const a of pool.reverse())a.delete()}
 }

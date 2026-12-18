@@ -127,15 +127,16 @@ const sourceRings=(font,char)=>{
  return letters[font]?.[char]??letters[font]?.['?']??letters.bold['?']
 }
 export const validText=(s,font)=>{
- if(localFonts.has(font))return Array.from(s.normalize('NFC')).every(k=>k===' '||!!localGlyph(font,k))
+ if(localFonts.has(font))return Array.from(s.normalize('NFC')).every(k=>k===' '||k==='*'||!!localGlyph(font,k))
+ if(!s.replaceAll('*','').trim()||s.split('*').length>2)return false
  if(!Object.hasOwn(letters,font))return true
- return Array.from(s.normalize('NFC')).every(k=>k===' '||Object.hasOwn(letters[font],k))
+ return Array.from(s.normalize('NFC')).every(k=>k===' '||k==='*'||Object.hasOwn(letters[font],k))
 }
-export function lettering(a){
+function rawLettering(a,str){
  const glyphs=[],k=a.size/1000
  const shear=a.italic?.22:0
  let x=0
- for(const char of a.text){
+ for(const char of str){
   if(char===' '){x+=.38*a.size;continue}
   const rings=sourceRings(a.font,char)
   const xx=rings.flat().map(p=>p[0]), left=Math.min(...xx),right=Math.max(...xx)
@@ -147,15 +148,50 @@ export function lettering(a){
   glyphs.push({char,x:x+width/2,polys,width})
   x+=width+a.tracking
  }
- const half=(x-a.tracking)/2
- for(const g of glyphs)g.x-=half
- return glyphs
+ const end=glyphs.length?x-a.tracking:x
+ return {glyphs,width:Math.max(0,end)}
 }
-export function wordContours(a){
- return lettering(a).flatMap(g=>g.polys.map(r=>r.map(([x,y])=>[x+g.x,y])))
+export function lettering(a,pivotHalf=0){
+ const text=String(a.text||'')
+ if(!text.includes('*')){
+  const glyphs=[],k=a.size/1000
+  const shear=a.italic?.22:0
+  let x=0
+  for(const char of text){
+   if(char===' '){x+=.38*a.size;continue}
+   const rings=sourceRings(a.font,char)
+   const xx=rings.flat().map(p=>p[0]), left=Math.min(...xx),right=Math.max(...xx)
+   const width=(right-left)*k*a.ratio
+   const polys=rings.map(ring=>[...ring].reverse().map(([u,v])=>{
+    const y=(v-500)*k
+    return [(u-(left+right)/2)*k*a.ratio+y*shear,y]
+   }))
+   glyphs.push({char,x:x+width/2,polys,width})
+   x+=width+a.tracking
+  }
+  const half=(x-a.tracking)/2
+  for(const g of glyphs)g.x-=half
+  return glyphs
+ }
+ const cut=text.indexOf('*')
+ const left=rawLettering(a,text.slice(0,cut))
+ const right=rawLettering(a,text.slice(cut+1).replaceAll('*',''))
+ const gap=Math.max(0,Number(a.sepGap)||0),half=Math.abs(Number(pivotHalf)||0)
+ const width=Math.max(left.width,right.width),out=[]
+ for(const [side,sign] of [[left,-1],[right,1]]){
+  const spare=width-side.width,n=side.glyphs.length
+  const spread=a.sepLayout==='justify'&&n>1
+  const offset=a.sepLayout==='outer'?spare:a.sepLayout==='center'||(a.sepLayout==='justify'&&n===1)?spare/2:0
+  const start=sign*(half+gap+offset)-(sign<0?(spread?width:side.width):0)
+  side.glyphs.forEach((g,i)=>out.push({...g,x:start+g.x+(spread?i*spare/(n-1):0)}))
+ }
+ return out
 }
-export function wordBounds(a){
- const pts=wordContours(a).flat()
+export function wordContours(a,pivotHalf=0){
+ return lettering(a,pivotHalf).flatMap(g=>g.polys.map(r=>r.map(([x,y])=>[x+g.x,y])))
+}
+export function wordBounds(a,pivotHalf=0){
+ const pts=wordContours(a,pivotHalf).flat()
  const x=pts.map(q=>q[0]),y=pts.map(q=>q[1])
  const l=Math.min(...x),r=Math.max(...x),b=Math.min(...y),t=Math.max(...y)
  return [[l,b],[r,b],[r,t],[l,t]]
@@ -215,6 +251,30 @@ function regions(rings,d){
  simple.delete();if(raw!==delta)delta.delete();raw.delete()
  return polys
 }
+// Work on the oriented contours returned by CrossSection. Limit each vertex
+// by its neighbours and by opposing edges, including the counters of a glyph.
+function localInset(base,width){
+ const segments=base.flatMap(r=>r.map((a,i)=>[a,r[(i+1)%r.length]]))
+ const unit=(a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y)||1;return [-y/l,x/l,l]}
+ return base.map(r=>{
+  const n=r.length,raw=r.map((p,i)=>{
+   const a=unit(r[(i+n-1)%n],p),b=unit(p,r[(i+1)%n])
+   const nx=a[0]+b[0],ny=a[1]+b[1],len=Math.hypot(nx,ny)||1
+   let reach=Math.min(width/Math.max(.5,len/2),.42*Math.min(a[2],b[2]))
+   for(const [u,v] of segments){
+    if(u===p||v===p)continue
+    const x=v[0]-u[0],y=v[1]-u[1],dx=p[0]-u[0],dy=p[1]-u[1]
+    const t=Math.max(0,Math.min(1,(dx*x+dy*y)/(x*x+y*y||1)))
+    reach=Math.min(reach,.39*Math.hypot(dx-t*x,dy-t*y))
+   }
+   return [nx/len,ny/len,reach]
+  })
+  return raw.map(([x,y,d],i)=>{
+   const smoothed=Math.min(d,(raw[(i+n-1)%n][2]+2*d+raw[(i+1)%n][2])/4)
+   return [x*smoothed,y*smoothed]
+  })
+ })
+}
 // Cap with actual constrained triangulation, including rings around counters.
 // Shoulder strips between nested offsets allow the number of vertices to vary.
 export function detailStamp(a,contours,height,extra=0,cutter=false,options={}){
@@ -242,10 +302,14 @@ export function detailStamp(a,contours,height,extra=0,cutter=false,options={}){
  const bevelLimit=a.size*(a.kind==='text'?.037:a.kind==='wave'?.018:.043)*Math.min(1,a.ratio)
  let bevel=cutter||a.use==='mask'?0:Math.max(0,Number(a.bevel)||0)
  bevel=integrated?Math.min(height-surface,bevel,bevelLimit):Math.min(height*.68,bevel,bevelLimit)
+ const adaptive=a.adaptiveBevel&&bevel>0
+ if(adaptive)bevel=Math.min(Number(a.bevel),integrated?height-surface:height*.68,a.size*.22)
+ const offsets=adaptive?localInset(base,bevel):null
  let levels=[]
  if(bevel>0){
   for(const s of steps(a.slope)){
-   const r=regions(base,-bevel*ramp(a.slope,s))
+   const fraction=ramp(a.slope,s)
+   const r=adaptive?base.map((ring,i)=>ring.map((p,j)=>p.map((x,k)=>x+offsets[i][j][k]*fraction))):regions(base,-bevel*fraction)
    if(r.length!==base.length||!r.length){levels=[];bevel=0;break}
    levels.push([r,integrated?surface+(height-surface)*s:height-bevel*(1-s)])
   }
@@ -276,7 +340,8 @@ export function detailStamp(a,contours,height,extra=0,cutter=false,options={}){
  }
  for(const [rings,z]of levels){
   const next=add(rings,z)
-  cap([...current,...next.map(r=>[...r].reverse())])
+  if(adaptive)wall(current,next)
+  else cap([...current,...next.map(r=>[...r].reverse())])
   current=next
  }
  cap(current)

@@ -522,7 +522,8 @@ dialog::backdrop{background:#08080ca8;backdrop-filter:blur(3px)}
 #pocketDialog label{display:grid;gap:4px;flex:1;font-size:12px;min-width:0}
 #pocketDialog .btn{width:100%;margin-top:6px;height:auto;min-height:33px;padding:7px;white-space:normal}
 #pocketDialog button:disabled{opacity:.42}
-#pocketDialog #pocketMap{position:static;pointer-events:none;display:block;width:100%;height:auto;max-height:23vh;object-fit:contain;background:#101018;border-radius:8px}
+#pocketDialog #isolate{display:inline-block;width:16px;height:16px;vertical-align:middle;accent-color:#ff5a9e}
+#pocketDialog #pocketMap{position:static;pointer-events:auto;display:block;width:100%;height:auto;max-height:23vh;object-fit:contain;background:#101018;border-radius:8px}
 #pocketLegend{padding:5px 0 0}
 #pocketMessage,#pocketTotals{color:#ffc18a}
 #pocketControls{padding-top:2px;border-top:1px solid #403d49;margin-top:8px}

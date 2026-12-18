@@ -104,14 +104,14 @@ function assembledZip(p,parts,modifiers,warnings){
   return [name,stl(m)]
  })
  entries.push(['LIRE-MOI.md',data(rows.concat([''],warnings).join('\r\n'))])
- return {bytes:zip(entries),count:entries.length-1}
+ return {entries,bytes:zip(entries),count:entries.length-1}
 }
 export async function makeFile(raw,format,options=null){
  if(raw.layers?.length){
   const {fabricate}=await import('./manufacture.mjs')
   const {body,entries,assembly,modifiers,warning}=await fabricate(raw,format==='zip'?'assembly':format==='kit'?'zip':format,options)
   if(format==='zip')return assembledZip(raw,assembly,modifiers,warning)
-  if(format==='kit')return {bytes:zip(entries),count:entries.length-1}
+  if(format==='kit')return {entries,bytes:zip(entries),count:entries.length-1}
   if(format==='3mf')return {bytes:model3mf(raw,assembly),count:assembly.length}
   return {bytes:stl(body),count:1}
  }

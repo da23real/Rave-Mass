@@ -28,7 +28,7 @@ function studioClearance(p){
  for(const a of p.layers||[]){
   const mount=a.disposition==='between'||a.anchor==='body'?0:heights.get(a.parent)||0
   let h=mount
-  if(a.enabled&&a.use!=='mask'&&a.use!=='cut'){
+  if(a.use!=='mask'&&a.use!=='cut'){
    h=a.anchor==='through'?0:a.anchor==='inside'?Math.max(0,Math.min(a.start,p.t)+a.h-p.t):mount+Math.max(0,a.h+(a.use==='part'?0:Math.min(0,a.radial)))
    if(a.use==='part')h+=a.size*a.size/(8*(p.d/2+p.t))
   }
@@ -79,7 +79,7 @@ export function limits(p){
  const n=[Math.max(4,Math.ceil(span/(p.d/2+p.t)/.96)),Math.min(64,Math.floor(span/minPitch)),1]
  const pitch=span/Math.min(n[1],Math.max(n[0],p.n))
  const g=[.2,Math.min(12, Math.floor(10*(pitch-(lace?9.5:4.5)))/10),.1]
- return {d:[d[0],d[1],.01],edge:[0,Math.floor(Math.min(p.t*.48,p.w*.46)*100)/100,.01],t:[1.5,22,.01],w:[lace?12:6,85,.01],n,g,h:[.5,lace?7:p.shape===5?38:18,.1],open,
+ return {d:[d[0],d[1],.01],edge:[0,Math.floor(Math.min(p.t*.48,p.w*.46)*100)/100,.01],t:[1.5,22,.01],w:[lace?12:6,85,.01],n,g,h:[.5,lace?7:p.shape===5?38:18,.01],open,
   angle:[30,70,1],tipWidth:[6,Math.min(60,Math.floor(span*.45)),.5],pins:[3,17,1],neck:[.5,1.8,.1],gap:[2,8,.5],alternate:[0,8,1]}
 }
 export function normalize(raw){
@@ -418,7 +418,7 @@ export function inspect(mesh){
 export function stl(mesh){
  const {faces,verts,normals}=mesh
  const buf=new ArrayBuffer(84+50*faces.length),dv=new DataView(buf)
- new Uint8Array(buf).set(new TextEncoder().encode('RAVE MASS V8.04 | ERS115 | STL binary | mm | Z up'))
+ new Uint8Array(buf).set(new TextEncoder().encode('RAVE MASS V8.06 | da23real | STL binary | mm | Z up'))
  dv.setUint32(80,faces.length,true)
  let i=84
  for(let k=0;k<faces.length;k++){

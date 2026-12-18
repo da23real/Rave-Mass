@@ -7,9 +7,67 @@ export function initialView(p,ref){
  if(p.pose!=='flat')return {...home,az:.47,el:.255,roll:0}
  return {...home}
 }
-export const home={az:.81,el:.568,roll:.115,perspective:true,zoom:1,x:0,y:0}
+export const home={az:.81,el:.568,roll:.115,perspective:true,zoom:1,x:0,y:0,q:null}
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
 const dot=(a,v)=>a[0]*v[0]+a[1]*v[1]+a[2]*v[2]
+function eulerAxes(az,el,roll){
+ const u=Math.cos(az),v=Math.sin(az),a=Math.sin(el),b=Math.cos(el)
+ const r=Math.cos(roll),s=Math.sin(roll)
+ return {X:[r*u+s*v*a,r*v-s*u*a,-s*b],Y:[s*u-r*v*a,s*v+r*u*a,r*b],Z:[b*v,-b*u,a]}
+}
+export function quatMultiply(a,b){
+ return normalizeQuat([
+  a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
+  a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
+  a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],
+  a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]
+ ])
+}
+function normalizeQuat(q){
+ const l=Math.hypot(q[0],q[1],q[2],q[3])||1
+ return q.map(v=>v/l)
+}
+function axisAngleQuat(axis,angle){
+ const s=Math.sin(angle/2)
+ return [axis[0]*s,axis[1]*s,axis[2]*s,Math.cos(angle/2)]
+}
+export function quatFromEuler(az,el,roll){
+ const {X,Y,Z}=eulerAxes(az,el,roll)
+ const m00=X[0],m01=X[1],m02=X[2],m10=Y[0],m11=Y[1],m12=Y[2],m20=Z[0],m21=Z[1],m22=Z[2]
+ const trace=m00+m11+m22
+ if(trace>0){
+  const s=Math.sqrt(trace+1)*2
+  return normalizeQuat([(m21-m12)/s,(m02-m20)/s,(m10-m01)/s,.25*s])
+ }
+ if(m00>m11&&m00>m22){
+  const s=Math.sqrt(1+m00-m11-m22)*2
+  return normalizeQuat([.25*s,(m01+m10)/s,(m02+m20)/s,(m21-m12)/s])
+ }
+ if(m11>m22){
+  const s=Math.sqrt(1+m11-m00-m22)*2
+  return normalizeQuat([(m01+m10)/s,.25*s,(m12+m21)/s,(m02-m20)/s])
+ }
+ const s=Math.sqrt(1+m22-m00-m11)*2
+ return normalizeQuat([(m02+m20)/s,(m12+m21)/s,.25*s,(m10-m01)/s])
+}
+function axesFromQuat(q){
+ const [x,y,z,w]=normalizeQuat(q)
+ return {
+  X:[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],
+  Y:[2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],
+  Z:[2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]
+ }
+}
+export function cameraAxes(c){
+ return c.q?axesFromQuat(c.q):eulerAxes(c.az,c.el,c.roll)
+}
+export function orbitCamera(c,dx,dy,twist=0){
+ const base=c.q||quatFromEuler(c.az,c.el,c.roll)
+ const horizontal=axisAngleQuat([0,1,0],dx*.009)
+ const vertical=axisAngleQuat([1,0,0],dy*.008)
+ c.q=quatMultiply(axisAngleQuat([0,0,1],twist),quatMultiply(horizontal,quatMultiply(vertical,base)))
+ return c.q
+}
 // Déplie l'anneau dans le plan pour lire les motifs, le texte et les macros.
 // Le maillage source n'est jamais modifié : seuls des sommets dupliqués par
 // face sont créés pour ce rendu visuel, sans effet sur les exports.
@@ -63,11 +121,7 @@ export function unroll(mesh){
  return {...mesh,verts,faces,normals,roles,min,max,size,volume:mesh.volume,rad:Math.max(size[0],size[1],1)/2,coreEnd:0,unrolled:true}
 }
 function camera(c){
- const u=Math.cos(c.az),v=Math.sin(c.az),a=Math.sin(c.el),b=Math.cos(c.el)
- const r=Math.cos(c.roll),s=Math.sin(c.roll)
- const X=[r*u+s*v*a,r*v-s*u*a,-s*b], Y=[s*u-r*v*a,s*v+r*u*a,r*b]
- const Z=[b*v,-b*u,a]
- return {X,Y,Z}
+ return cameraAxes(c)
 }
 export function frame(mesh,c,width,height,frac=.78){
  const {X,Y,Z}=camera(c),r=mesh.rad

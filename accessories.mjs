@@ -223,7 +223,7 @@ export function sceneFor(raw,reference=null,masks=true){
  const meta={p,step:main.step,actualH:main.actualH,rad:main.rad}
  const printable=pieces.length===1?main:combine(pieces,meta)
  const fit=reference&&(p.type==='bracelet'||p.type==='collier')&&reference.on
- const ghosts=masks?layout.groups.filter(g=>['mask','cut'].includes(g.a.use)).flatMap(g=>g.items.map(t=>t.mesh)):[]
+ const ghosts=masks?layout.groups.filter(g=>g.a.enabled&&['mask','cut'].includes(g.a.use)).flatMap(g=>g.items.map(t=>t.mesh)):[]
  const body=fit?[p.type==='collier'?neck(p,reference):arm(p,reference)]:[]
  const out=fit||ghosts.length?combine([...pieces,...ghosts,...body],meta):printable
  out.layout=layout;out.masks=masks
@@ -232,6 +232,9 @@ export function sceneFor(raw,reference=null,masks=true){
  out.pinCount=pieces.filter(m=>m.role===4).length
  out.separateRoles=layout.groups.filter(g=>g.a.use==='part'||g.items.some(t=>t.mount)).map(g=>g.role)
  const support=layout.groups.some(g=>g.a.use==="part"&&g.items.length)?combine([main,...layout.groups.filter(g=>["join","piece"].includes(g.a.use)).flatMap(g=>g.items.filter(t=>!t.mount).map(t=>t.mesh))]):printable
+ const bedMesh=out.separateRoles.length&&p.pose!=='stand'?support:printable
+ out.printSize=bedMesh.size
+ out.printCenter=bedMesh.min.map((v,i)=>v+bedMesh.size[i]/2)
  out.overhang=support.normals.reduce((count,n,i)=>count+Number(n[2]<-Math.cos(p.angle*Math.PI/180)-1e-5&&support.faces[i].some(j=>support.verts[j][2]>.01)),0)
  out.coreEnd=main.coreEnd
  return out

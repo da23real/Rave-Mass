@@ -5,11 +5,11 @@ import {finish,combine} from './mesh.mjs'
 import {plateau,printableRelief} from './geometry.mjs'
 export const shapes={hex:'Hexagone',disk:'Rond',diamond:'Losange',star:'Étoile',triangle:'Triangle',block:'Rectangle',oval:'Ellipse',poly:'Polygone',spiral:'Spirale',rotor:'Turbine',wave:'Onde audio',bloom:'Rosace',gear:'Engrenage',text:'Texte'}
 export const uses={piece:'Indépendant',join:'Fusionné',mask:'Modificateur',part:'Insert séparé',cut:'Découpe'}
-export const blank={carrier:'auto',pierce:false,fix:'glue',catchDepth:.15,name:'Hexagones',kind:'hex',parent:null,onBase:false,disposition:'around',fraction:50,symmetry:'none',enabled:true,color:'#f75fa6',use:'join',anchor:'surface',start:0,overlap:false,n:10,size:14,h:3,ratio:1,sides:6,spin:0,phase:0,axial:0,radial:0,bevel:.65,bevelBottom:0,policy:'all',stride:2,first:1,count:1,distance:0,angle:0,seat:1,play:.2,slope:'straight',front:'curved',eject:false,bore:2,bottomGap:0,text:'RAVE',font:'bold',italic:false,tracking:1,macroOn:false,macroSteps:4,macroDistance:2,macroSpread:0,macroSize:0,macroRelief:0,macroRotation:0,macroAxial:0,macroWave:0,macroWaveLength:4,macroIrregularity:0,macroSeed:1,expert:false}
+export const blank={carrier:'auto',pierce:false,fix:'glue',catchDepth:.15,name:'Hexagones',kind:'hex',parent:null,onBase:false,disposition:'around',fraction:50,symmetry:'none',enabled:true,color:'#f75fa6',use:'join',anchor:'surface',start:0,overlap:false,n:10,size:14,h:3,ratio:1,sides:6,spin:0,phase:0,axial:0,radial:0,bevel:.65,bevelBottom:0,adaptiveBevel:false,policy:'all',stride:2,first:1,count:1,distance:0,angle:0,seat:1,play:.2,slope:'straight',front:'curved',eject:false,bore:2,bottomGap:0,text:'RAVE',font:'bold',italic:false,tracking:1,sepGap:1,sepLayout:'inner',macroOn:false,macroSteps:4,macroDistance:2,macroSpread:0,macroSize:0,macroRelief:0,macroRotation:0,macroAxial:0,macroWave:0,macroWaveLength:4,macroIrregularity:0,macroSeed:1,expert:false}
 export const ranges={catchDepth:[.05,.35,.05],
  fraction:[0,100,1],start:[0,50,.01],n:[1,80,1],size:[1,70,.01],h:[0,30,.01],ratio:[.15,3,.05],sides:[3,32,1],
  spin:[-180,180,1],phase:[-180,180,.5],axial:[-80,80,.01],radial:[-15,30,.01],bevel:[0,35,.01],bevelBottom:[0,5,.01],
- stride:[2,80,1],first:[1,512,1],count:[1,32,1],distance:[0,5000,.01],angle:[-180,180,1],seat:[0,12,.1],play:[0,1.5,.05],bottomGap:[0,1,.05],bore:[.4,10,.1],tracking:[.1,10,.1]
+ stride:[2,80,1],first:[1,512,1],count:[1,32,1],distance:[0,5000,.01],angle:[-180,180,1],seat:[0,12,.1],play:[0,1.5,.05],bottomGap:[0,1,.05],bore:[.4,10,.1],tracking:[.1,10,.1],sepGap:[0,50,.01]
  ,macroSteps:[1,32,1],macroDistance:[-5000,5000,.01],macroSpread:[-5000,5000,.01],macroSize:[-70,70,.01],macroRelief:[-30,30,.01],macroRotation:[-90,90,.5],macroAxial:[-80,80,.01],macroWave:[0,80,.01],macroWaveLength:[1,16,.5],macroIrregularity:[0,100,1],macroSeed:[1,9999,1]
 }
 export const isValidColor=c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c)
@@ -36,7 +36,9 @@ export function normalizeLayers(input){
      step=.001
     }
    }
-   if(Number.isFinite(raw[key]))a[key]=+Math.max(min,Math.min(max,Math.round(raw[key]/step)*step)).toFixed(3)
+   // Continuous values keep millimetre precision even when the slider is coarser.
+   const precise=discrete[key]||expert?step:.001
+   if(Number.isFinite(raw[key]))a[key]=+Math.max(min,Math.min(max,Math.round(raw[key]/precise)*precise)).toFixed(3)
   }
   if(raw.parent!=null)a.parent=raw.parent
   a.onBase=!a.parent&&raw.onBase===true
@@ -50,11 +52,13 @@ export function normalizeLayers(input){
   if(typeof raw.slope==='string'&&Object.hasOwn(profiles,raw.slope))a.slope=raw.slope
   if(typeof raw.font==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(raw.font)&&(Object.hasOwn(fonts,raw.font)||raw.font.startsWith('local_')))a.font=raw.font
   a.italic=raw.italic===true
-  if(typeof raw.text==='string'&&raw.text.trim()){
-   const t=raw.text.normalize('NFC').trim().slice(0,24)
+  a.adaptiveBevel=raw.adaptiveBevel===true
+ if(typeof raw.text==='string'&&raw.text.trim()){
+  const t=raw.text.normalize('NFC').slice(0,24)
    if(Object.hasOwn(fonts,a.font)&&!validText(t,a.font))throw Error('Le texte contient un caractère indisponible dans cette police.')
    a.text=t
   }
+ if(['inner','center','outer','justify'].includes(raw.sepLayout))a.sepLayout=raw.sepLayout
   if(['body','mother'].includes(raw.carrier))a.carrier=raw.carrier
   a.pierce=raw.pierce===true
   if(raw.fix==='clip')a.fix='clip'
@@ -104,11 +108,33 @@ export function path(a){
 }
 // Local X tangent to the ring, Y across the width, Z pointing outwards.
 // The very same local mesh serves as a flat, print-ready master part.
-export function contours(a){
- return a.glyph?.polys||(a.kind==='text'?wordContours(a):[path(a)])
+export function contours(a,pivotHalf=0){
+ return a.glyph?.polys||(a.kind==='text'?wordContours(a,pivotHalf):[path(a)])
+}
+// Local chamfer weighting: narrow edges and sharp corners receive a softer
+// chamfer, smoothed around the contour for progressive transitions.
+function adaptiveFactors(contour){
+ const n=contour.length,edges=[]
+ for(let j=0;j<n;j++){
+  const a=contour[j],b=contour[(j+1)%n]
+  edges.push(Math.hypot(b[0]-a[0],b[1]-a[1]))
+ }
+ const span=Math.max(...contour.flatMap(([x,y])=>[Math.abs(x),Math.abs(y)]))*2||1
+ const raw=[]
+ for(let j=0;j<n;j++){
+  const prev=contour[(j-1+n)%n],cur=contour[j],next=contour[(j+1)%n]
+  const e1=[cur[0]-prev[0],cur[1]-prev[1]],e2=[next[0]-cur[0],next[1]-cur[1]]
+  const l1=Math.hypot(e1[0],e1[1])||1,l2=Math.hypot(e2[0],e2[1])||1
+  const cos=Math.max(-1,Math.min(1,(e1[0]*e2[0]+e1[1]*e2[1])/(l1*l2))),turn=Math.acos(cos)
+  const narrow=Math.min(edges[(j-1+n)%n],edges[j])/(span*.22)
+  raw.push(Math.max(.42,Math.min(1,(.45+.55*Math.min(1,narrow))*(1-.42*(1-Math.cos(turn/2))/2))))
+ }
+ let f=raw
+ for(let pass=0;pass<2;pass++)f=f.map((v,j)=>(f[(j-1+n)%n]+2*v+f[(j+1)%n])/4)
+ return f
 }
 export function stamp(a,height,extra=0,cutter=false,options={}){
- if(a.kind==='text'||organic.includes(a.kind)||extra>0)return detailStamp(a,contours(a),height,extra,cutter,options)
+ if(a.kind==='text'||organic.includes(a.kind)||extra>0)return detailStamp(a,contours(a,options.pivotHalf||0),height,extra,cutter,options)
  const contour=path(a),n=contour.length,verts=[],faces=[]
  const simple=['hex','disk','diamond','triangle','block','oval','poly'].includes(a.kind)
  const surface=Math.max(0,Math.min(height,Number(options.surface)||0))
@@ -159,7 +185,13 @@ export function stamp(a,height,extra=0,cutter=false,options={}){
  }
  let apex=null
  if(clean.length>1&&clean[clean.length-1][1]<=1e-4){apex=clean.pop()}
- for(const [z,k]of clean)for(const [x,y]of contour)verts.push([x*k,y*k,z,1])
+ const adaptive=a.adaptiveBevel&&!cutter&&a.use!=='mask'&&(topBevel>0||bottomBevel>0)
+ const factors=adaptive?adaptiveFactors(contour):null
+ if(adaptive&&apex&&factors.some(f=>f<.999)){clean.push([apex[0],.001]);apex=null}
+ for(const [z,k]of clean)for(let j=0;j<n;j++){
+  const [x,y]=contour[j],kk=factors?1-(1-k)*factors[j]:k
+  verts.push([x*kk,y*kk,z,1])
+ }
  for(let row=1;row<clean.length;row++)for(let j=0;j<n;j++){
   const i=(row-1)*n+j,k=(row-1)*n+(j+1)%n
   faces.push([i,k,k+n],[i,k+n,i+n])
@@ -295,9 +327,9 @@ export function resolve(main,geometry=true){
   const adjusted=a.anchor==='inside'?a.start!==raw.start:a.use!=='part'&&a.anchor!=='through'&&a.radial!==raw.radial
   const rootCount=p.shape<5?p.n:1
   const parent=a.onBase?{level:0,items:Array.from({length:rootCount},(_,j)=>({s:(j+.5)*L/rootCount,y:0,index:j}))}:map.get(a.parent)
-  const role=7+i,items=[],group={a,items,role,level:parent?parent.level+1:0,sources:parent?.items.length||0}
+  const role=7+i,items=[],group={a,items,role,level:parent?parent.level+1:0,sources:parent?.items.length||0,hidden:!a.enabled}
   groups.push(group);map.set(a.id,group)
-  if(!a.enabled||error)continue
+  if(error)continue
   if(a.kind==='text'&&!Object.hasOwn(fonts,a.font)){
    error=a.name+' · Police locale absente. Réimporte le fichier ou choisis une autre police.'
    continue
@@ -323,40 +355,45 @@ export function resolve(main,geometry=true){
      const v=macroVariant(a,k,0,p)
      const offset=v.distance-a.distance
      const ss=s+v.macroOffsetS+offset*Math.cos(axis),yy=y+(reference?.reflected?-1:1)*(v.macroOffsetY+offset*Math.sin(axis)),rowk=row+'#'+k
-     emit(ss,yy,host,reflected,rowk,v)
+     emit(ss,yy,host,reflected,rowk,v,reference)
      if(allowMirror&&a.symmetry!=='none'&&Math.abs(yy)>.00001)
-      emit(ss,-yy,host,a.symmetry==='mirror'?!reflected:reflected,rowk+'/'+a.id,v)
+      emit(ss,-yy,host,a.symmetry==='mirror'?!reflected:reflected,rowk+'/'+a.id,v,reference)
     }
     return
    }
-   emit(s,y,host,reflected,row,a)
+   emit(s,y,host,reflected,row,a,reference)
    if(allowMirror&&a.symmetry!=='none'&&Math.abs(y)>.00001)
-    emit(s,-y,host,a.symmetry==='mirror'?!reflected:reflected,row+'/'+a.id,a)
+    emit(s,-y,host,a.symmetry==='mirror'?!reflected:reflected,row+'/'+a.id,a,reference)
   }
-  function emit(s,y,host,reflected,row,variant=a){
+  function emit(s,y,host,reflected,row,variant=a,reference=null){
    if(error)return
    if(variant.size*Math.max(1,variant.ratio)>Math.max(2000,L*4)){error='Contour trop grand pour la résolution du maillage.';return}
    if(++total>512){error='Plus de 512 occurrences. Réduis les répétitions ou la répartition des filles.';return}
    s=p.open?s:shift(s,L)
    const spin=reflected?180-variant.spin:variant.spin
-   const info={s,y,reflected,row,spin,footprint:a.macroOn?outline(path(variant),variant.spin):null,index:items.length}
+   const mother=reference?.a||parent?.a
+   const split=variant.kind==='text'&&variant.text.includes('*')
+   const pivotHalf=split&&mother?Math.max(...outline(path(mother),(reference.spin??mother.spin)-spin).map(([x])=>Math.abs(x))):0
+   const info={s,y,reflected,row,spin,pivotHalf,footprint:pivotHalf?outline(wordBounds(variant,pivotHalf),variant.spin):a.macroOn?outline(path(variant),variant.spin):null,index:items.length}
    if(!geometry){items.push(info);return}
    const av=variant
    if(av.kind==='text'&&av.use==='part'){
-    const glyphs=lettering(av),c=Math.cos(av.spin*deg),d=Math.sin(av.spin*deg)
+    const glyphs=lettering(av,pivotHalf),c=Math.cos(av.spin*deg),d=Math.sin(av.spin*deg)
     const letters=glyphs.map(glyph=>make({...av,glyph},s+c*glyph.x,y+(reflected?-1:1)*d*glyph.x)).filter(Boolean)
     if(letters.length)items.push({...info,letters,mesh:combine(letters.map(t=>t.mesh),{role}),use:av.use,host})
    }else{
-    const piece=make(av,s,y)
+    const piece=make(av,s,y,pivotHalf)
     if(piece)items.push(piece)
    }
-   function make(a,s,y){
+   function make(a,s,y,pivotHalf=0){
     if(error)return
     const o=basis(p,s,y,spin)
     o.flat=p.pose==='flat'
     const insert=a.use==='part'
     let radius=0
-    let contact=(insert?a.carrier==='body':['body','envelope'].includes(a.anchor))?null:host
+    // A split word flanks its parent. The band supports the letters.
+    const flank=split&&pivotHalf>0&&(!insert||a.carrier!=='mother')
+    let contact=flank?null:(insert?a.carrier==='body':['body','envelope'].includes(a.anchor))?null:host
     while(contact?.use==='mask'||contact?.use==='cut')contact=contact.host
     if(contact?.mesh)radius=surface(contact.mesh,o)
     if(radius<1e-6){
@@ -364,7 +401,7 @@ export function resolve(main,geometry=true){
      contact=null;radius=surface(main,o)
     }
     // A reference for placement does not own the pocket. Follow the actual hit.
-    const mount=insert?(contact?.owner||null):host?.owner||null
+    const mount=flank||a.use==='cut'?null:insert?(contact?.owner||null):host?.owner||null
     let back=p.d/2
     if(insert&&mount){
      const den=dot(o.normal,mount.o.normal)
@@ -424,11 +461,11 @@ export function resolve(main,geometry=true){
     // extérieur (ou de la mère) jusqu'au sommet. Un insert séparé garde ses
     // deux chanfreins indépendants, bas et haut.
     const surfaceZ=!flat&&!skin&&!sub?Math.max(0,Math.min(height,radius-low)):0
-    const cacheKey=[clipped,a.id,a.glyph?.char||'',reflected,height.toFixed(5),flat,high.toFixed(4),surfaceZ.toFixed(5),a.kind,a.size,a.ratio,a.sides,a.spin,a.bevel,a.bevelBottom,a.slope,a.front,a.text,a.font,a.italic,a.tracking,radius.toFixed(4)].join('_')
+    const cacheKey=[clipped,a.id,a.glyph?.char||'',reflected,height.toFixed(5),flat,high.toFixed(4),surfaceZ.toFixed(5),a.kind,a.size,a.ratio,a.sides,a.spin,a.bevel,a.bevelBottom,a.slope,a.front,a.text,a.font,a.italic,a.tracking,a.adaptiveBevel?'1':'0',a.sepLayout,a.sepGap,pivotHalf.toFixed(3),radius.toFixed(4)].join('_')
     if(!stamps.has(cacheKey)){
      let local
      try{
-      local=stamp(flush||sub?{...a,bevel:0,bevelBottom:0}:a,height,0,false,{surface:surfaceZ,bottomBevel:insert&&!flush&&!sub?Math.max(0,Number(a.bevelBottom)||0):0})
+      local=stamp(flush||sub?{...a,bevel:0,bevelBottom:0}:a,height,0,false,{surface:surfaceZ,bottomBevel:insert&&!flush&&!sub?Math.max(0,Number(a.bevelBottom)||0):0,pivotHalf})
       if(a.use==='part'&&a.front==='curved')local=curvedFront(local,a.spin,high,low)
       if(clipped)local=withTabs(local,a)
      }catch{error='Contour trop fin. Agrandis la forme ou réduis son chanfrein.';return}
@@ -446,6 +483,12 @@ export function resolve(main,geometry=true){
     if(work>380000){error='Trop de détails. Réduis le texte, les répétitions ou la complexité des profils.';return}
     const m=flat?located(local,o,role):bent(local,o,low,role)
     const item={...info,contact,o,mesh:m,local,host,mount,use:a.use,owner:mount,a,role,flush,low,high}
+    if(cut&&through){
+     // Extend the machining volume past raised details, keeping the on-screen guide short.
+     const reach=p.layers.reduce((n,b)=>n+(['cut','mask'].includes(b.use)?0:b.h+Math.max(0,b.radial)),p.h+1)
+     const tool={...local,verts:local.verts.map(([x,y,z,q])=>[x,y,z*(1+reach/height),q])}
+     item.tool=bent(tool,o,low,role)
+    }
     if(a.use==='part'){
      item.owner=item
      item.back=back
@@ -532,6 +575,7 @@ export function resolve(main,geometry=true){
   }
   if(a.h>limit+.001&&items.some(t=>!t.mount))warnings.push(a.name+' · pente insuffisante. Relief conseillé ≤ '+limit.toLocaleString('fr-FR')+' mm.')
   const status=constraints(p,L,items,outline(path(a),a.spin),a.overlap)
+  if(a.use==='cut'){status.borderCut=status.outside;status.outside=false;status.crowded=false}
   if(geometry&&a.use==='part'&&items.length){
    const all=items.flatMap(t=>t.letters||[t])
    group.onMother=all.filter(t=>t.surface==='mother').length
@@ -551,18 +595,19 @@ export function resolve(main,geometry=true){
   if(status.crowded)warnings.push(a.name+' · répétitions superposées. Réduis la taille ou autorise le chevauchement.')
   if(flatInvalid)warnings.push(a.name+' · fond plat hors du support. Réduis la taille ou ajuste la profondeur.')
   if(!geometry)continue
-  if(unbacked)warnings.push(a.name+' · '+unbacked+' centre(s) sans appui. Vérifie le placement.')
+  if(unbacked&&a.use!=='cut')warnings.push(a.name+' · '+unbacked+' centre(s) sans appui. Vérifie le placement.')
 
-  if(!['mask','part'].includes(a.use)&&items.some(t=>!t.mount&&t.mesh.min[2]<-.001))
+  if(!['mask','part','cut'].includes(a.use)&&items.some(t=>!t.mount&&t.mesh.min[2]<-.001))
    warnings.push(a.name+' · dépasse sous le plateau. Vérifie la pose dans le trancheur.')
  }
+ // Deliberate border cuts are allowed: only real conflicts block fabrication.
  const first=groups.find(g=>g.problem||(!g.a.expert&&(g.outside||g.crowded||g.flatInvalid)))
  const issue=first&&(first.problem||first.a.name+' · '+(first.outside?'Hors de la largeur ou de l’ouverture.':first.crowded?'Les répétitions se superposent.':'Le fond plat dépasse du support. Augmente la profondeur ou réduis la taille.'))
  return {groups,warnings,error,L,issue}
 }
 export function joinedPreview(main,resolved,mask=true){
  const out=[]
- for(const g of resolved.groups)if(!['mask','cut'].includes(g.a.use)||mask)for(const item of g.items)out.push(item.mesh)
+ for(const g of resolved.groups)if(!g.hidden&&(!['mask','cut'].includes(g.a.use)||mask))for(const item of g.items)out.push(item.mesh)
  return out
 }
 
@@ -570,7 +615,7 @@ export function joinedPreview(main,resolved,mask=true){
 export function fitLayers(p){
  const layers=structuredClone(p.layers).map(a=>({...a,expert:false}))
  for(const a of layers){
-  const fails=()=>{const group=resolve({p:{...p,layers}},false).groups.find(g=>g.a.id===a.id);return group.outside||group.crowded}
+  const fails=()=>{const group=resolve({p:{...p,layers}},false).groups.find(g=>g.a.id===a.id);return (a.use!=='cut'&&group.outside)||group.crowded}
   if(!fails())continue
   const max=a.size,backup={...a}
   a.size=1
@@ -600,7 +645,7 @@ export function printRisks(main,layout){
   const counts=[[],[],[],[]]
   for(const [index,t] of items.entries()){
    if(!t.o||t.mount)continue
-   const outline=contours(t.a||a).flat(),points=[[0,0]]
+   const outline=contours(t.a||a,t.pivotHalf||0).flat(),points=[[0,0]]
    for(let j=0;j<outline.length;j+=Math.ceil(outline.length/12)){
     const [x,y]=outline[j]
     points.push([.9*x,.9*y])
@@ -642,7 +687,9 @@ export function macroWave(a,j=0,k=0){
 const bounded=(key,x,expert=false)=>{
  if(expert)return +Math.max(key==='size'?.001:-Infinity,x).toFixed(3)
  const [lo,hi,step]=ranges[key]
- return +Math.max(lo,Math.min(hi,Math.round(x/step)*step)).toFixed(3)
+ const discrete=['n','count','macroSteps','first','stride','sides','macroSeed'].includes(key)
+ const precise=discrete?step:.001
+ return +Math.max(lo,Math.min(hi,Math.round(x/precise)*precise)).toFixed(3)
 }
 export function macroLimits(p,a){
  const L=ringLength(p),steps=Math.max(1,Math.round(a.macroSteps)||1),span=Math.max(1,steps-1)

@@ -1,6 +1,6 @@
-# Rave Mass · V8.04
+# Rave Mass · V8.06
 
-[Ouvrir l’atelier dans le navigateur](https://da23real.github.io/Rave-Mass/) · [Chaîne ERS 115](https://www.youtube.com/@ERS115-23)
+[Ouvrir l’atelier dans le navigateur](https://da23real.github.io/Rave-Mass/) · [Chaîne vidéo](https://www.youtube.com/@ERS115-23)
 
 Rave Mass est un éditeur de bijoux paramétriques pour impression 3D. Pars d’un modèle ou d’un anneau nu, règle les dimensions et compose les reliefs en mode Studio.
 
@@ -11,23 +11,27 @@ Rave Mass est un éditeur de bijoux paramétriques pour impression 3D. Pars d’
 - **Pièces séparées** fournit un STL à plat par variante. Le nom indique combien d’exemplaires imprimer. **Assemblage** conserve les répétitions en position pour un import simultané.
 - Vérifie les appuis, les jeux et les premières couches dans ton trancheur. Les alertes géométriques donnent des estimations. Déclic et le 3MF multiplateau restent expérimentaux.
 
-## 2. Nouveautés de la V8.04
+## 2. Nouveautés de la V8.06
 
-- **Fabrication.** Les contrôles portent sur le corps creusé et les inserts à plat. À l’export, compare les logements avant et après évasement, conserve les découpes originales ou reviens régler leur profondeur. La correction concerne uniquement les fichiers de fabrication. Vérifie les surplombs restants dans le trancheur.
-- **Création.** Passe de la 3D à la vue déroulée 2D. Utilise les macros pour faire varier la taille, le relief ou l’espacement des motifs. Le mode Expert élargit les réglages et peut augmenter les risques d’impression.
-- **Mensurations.** Les modes Bras et Cou conservent leurs dimensions respectives. Les profils corporels restent dans ton navigateur.
-- **Lettrage.** Importe une police TTF ou OTF, puis active l’italique si tu le souhaites. Impact utilise la police installée sur ton appareil si le navigateur autorise son accès. Les polices personnelles ne sont pas incluses dans le projet JSON.
+- **Même découpe sur toutes les pièces.** Une découpe retire la matière de chaque pièce traversée, y compris les inserts. L’œil masque uniquement la couche à l’écran. Vérifie les anciens projets avant impression, car les couches précédemment désactivées participent désormais à la fabrication.
+- **Aperçu automatique.** Glisse pour tourner le bijou, utilise Alt et le mouvement horizontal pour pivoter autour de l’axe de vision. Double-clique pour recentrer. Le calcul des logements et des découpes se termine après la manipulation.
+- **Lettrage.** Place un astérisque entre deux mots, par exemple `Urban*Kiz`, pour les aligner de chaque côté d’un motif. Le chanfrein adaptatif préserve les détails fins.
+- **Impression.** Règle la largeur, la profondeur et la marge du plateau. Vérifie les surplombs en 3D avant de choisir une correction à l’export.
+- **Projets.** Utilise **Mes créations → + Nouveau** pour repartir d’un anneau lisse. Un avertissement signale les modifications non enregistrées lors du changement de modèle.
+- **Partage.** La flèche d’export permet de préparer une description pour une plateforme 3D ou de copier un lien contenant les réglages du projet. Toute personne disposant du lien peut consulter le contenu partagé. Les polices locales ne sont pas incluses.
+- **Galerie.** Le bouton **+ Soumettre** prépare une proposition avec photo ou projet. Vérifie son contenu puis transmets-la volontairement à da23real pour validation.
+
+L’interface est disponible en français, anglais, allemand, italien et espagnol. Les calculs restent locaux. Les compteurs d’utilisation de Rave Mass sont désactivés dans cette publication.
 
 ## 3. Sources et crédits
 
-Projet original de **DA23REAL** · [**ERS 115**](https://www.youtube.com/@ERS115-23).  
-Source officielle — [github.com/da23real/Rave-Mass](https://github.com/da23real/Rave-Mass).
+Projet original de **da23real**. [Dépôt officiel](https://github.com/da23real/Rave-Mass).
 
-Le dépôt contient les sources de la version web, directement utilisables avec un serveur HTTP statique qui sert les modules JavaScript et WebAssembly. Le traitement géométrique est local. La version web de test utilise les alertes textuelles sans les illustrations provisoires.
+Les fichiers à la racine du dépôt constituent la version Web. Utilise un serveur HTTP statique qui sert les modules JavaScript et WebAssembly avec les types MIME appropriés.
 
 ## 4. Licence
 
-Copyright © 2026 DA23REAL · ERS 115
+Copyright © 2026 da23real
 
 Le code original de Rave Mass est distribué sous la [GNU Affero General Public License, version 3 uniquement](LICENSE) (AGPL-3.0-only), sans garantie. Pour un remix, merci de conserver les crédits et le lien vers le projet original. Les conditions de redistribution, de modification et d’accès au code source sont précisées dans la licence.
 

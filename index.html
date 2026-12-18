@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16161a">
-<title>Rave Mass V8.04 — Atelier de bijoux 3D</title>
+<title>Rave Mass V8.06 — Atelier de bijoux 3D</title>
 <meta name="description" content="Crée tes bijoux de bras et de cou rigides en 3D. Règle chaque dimension et exporte ton bijou en STL.">
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="editor.css">
 <link rel="modulepreload" href="studio.mjs">
 <link rel="modulepreload" href="geometry.mjs">
-</head>
+<link rel="stylesheet" href="community.css"></head>
 <body class="advanced">
 <header>
  <div class="brand"><img alt="" src="logo.svg"><span>Rave Mass</span></div>
@@ -26,43 +26,39 @@
  <i class="rule"></i>
  <select id="lang" aria-label="Langue" title="Langue" translate="no"><option value="fr">FR</option><option value="en">EN</option><option value="de">DE</option><option value="it">IT</option><option value="es">ES</option></select>
  <button class="btn" id="save" aria-label="Enregistrer" title="Enregistrer dans ce navigateur"><i data-icon="save"></i><span>Enregistrer</span></button>
- <button class="btn primary" id="export" aria-label="Exporter"><i data-icon="download"></i><span>Exporter</span><i data-icon="down"></i></button>
+ <div class="splitExport"><button class="btn primary" id="export" aria-label="Exporter"><i data-icon="download"></i><span>Exporter</span></button><button class="btn primary" id="moreExport" aria-label="Autres options d’export" aria-expanded="false"><i data-icon="down"></i></button>
+ <div id="exportMenu" hidden><button id="export3d">Exporter les fichiers 3D</button><button id="exportProject">Exporter le projet modifiable</button><button id="publishCard">Partager sur un site 3D</button><button id="shareLink">Copier un lien personnalisable</button><button id="offer">Proposer ma création</button></div></div>
 </header>
 <main>
  <section id="layerPanel" aria-label="Couches de motifs">
-  <div id="panelHead"><h2>Couches</h2><button id="blankBase" title="Repartir d’un anneau lisse aux mêmes dimensions">Anneau nu</button></div>
   <div class="insert"><button class="btn" id="newMother"><i data-icon="plus"></i>Mère</button><button class="btn" id="newChild"><i data-icon="plus"></i>Fille</button></div>
   <div id="layerList"></div>
   <div class="layerActions tools">
    <button id="moveUp" aria-label="Monter la couche" title="Monter la couche"><i data-icon="prev"></i></button>
    <button id="moveDown" aria-label="Descendre la couche" title="Descendre la couche"><i data-icon="next"></i></button>
+   <button id="copyLayer" title="Copier les paramètres" aria-label="Copier les paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h7l5 5v13H7zM14 3v6h5M10 13h6m-6 4h6"/></svg></button>
+   <button id="pasteLayer" title="Coller les paramètres" aria-label="Coller les paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5H4v16h16V5h-4M8 2h8v6H8zM8 12h8m-8 4h6"/></svg></button>
+   <button id="copyAllLayers" title="Copier tous les paramètres" aria-label="Copier tous les paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h2m3 0h11M4 12h2m3 0h11M4 18h2m3 0h11"/></svg></button>
    <button id="cloneLayer" aria-label="Dupliquer la branche" title="Dupliquer la branche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16a2 2 0 0 1-2-2V6a3 3 0 0 1 3-3h8a2 2 0 0 1 2 2"/></svg></button>
    <button id="dropLayer" aria-label="Supprimer la branche" title="Supprimer la couche et ses filles"><i data-icon="trash"></i></button>
   </div>
-  <div id="layerFoot">
-
-   <button class="btn" id="adapt" hidden>Adapter les motifs</button>
-   <button id="masks" class="opening" aria-pressed="true">Modificateurs<span></span></button>
-   <button id="stlView" class="btn" title="Calculer le corps imprimé et ses logements">Voir le STL du bijou</button>
-  </div>
+  <button hidden id="adapt"></button>
  </section>
  <section class="scene" id="scene" aria-label="Vue 3D du bijou">
   <div id="view" tabindex="0" role="application" aria-label="Tourner avec la souris ou les flèches. Déplacer avec le clic droit. Zoom avec la molette ou les touches plus et moins.">
-   <canvas id="ground"></canvas><canvas id="model"></canvas><canvas id="rulerOverlay" hidden></canvas>
+   <canvas id="ground"></canvas><canvas id="model"></canvas>
   </div>
   <div class="vtop">
    <div class="drop">
     <div class="panel segments" id="viewModes" aria-label="Affichage"><button id="viewBtn" aria-pressed="true">3D</button><button id="unfold" aria-pressed="false" title="Dérouler le bijou à plat">2D</button></div>
     <div id="menu" class="panel" hidden></div>
    </div>
-   <div class="panel tools"><button id="grid" aria-label="Grille" title="Afficher ou masquer la grille" aria-pressed="true"><i data-icon="grid"></i></button>
-    <button id="wire" aria-label="Maillage" title="Afficher les triangles du STL" aria-pressed="false"><i data-icon="wire"></i></button>
-    <button id="ruler" aria-label="Vue cotée" title="Vue cotée du diamètre et de l’ouverture" aria-pressed="false"><i data-icon="ruler"></i></button></div>
+
   </div>
   <div id="axis" title="Choisir un axe de vue"></div>
   <div id="alertOverlay" hidden>
    <div id="expertWarning" role="status" hidden>Expert · risques d’impression accrus</div>
-   <button id="alertHead" aria-expanded="true" title="Réduire ou développer les alertes"><span>Alertes</span><span id="alertCount" hidden>0</span></button><div id="riskSummary"></div>
+   <button id="alertHead" aria-expanded="true" title="Réduire ou développer les alertes"><span>Alertes</span><span id="alertCount" hidden>0</span></button><div id="riskSummary"></div><div id="cutReview" role="status"></div>
    <div id="layerAlert" role="status" hidden></div>
    <button class="btn" id="autoFix" hidden>Correction automatique</button>
   </div>
@@ -90,13 +86,13 @@
    <div class="bodyProfiles"><label for="bodyProfile">Profil corporel</label><select id="bodyProfile"><option value="">Aucun profil enregistré</option></select><div class="profileSave"><input id="bodyProfileName" type="text" maxlength="32" placeholder="Nom du profil" aria-label="Nom du profil corporel"><button type="button" class="btn" id="saveBodyProfile">Enregistrer</button><button type="button" class="btn" id="deleteBodyProfile" hidden>Supprimer</button></div></div>
    <p id="wristInfo"></p><small>Gabarit indicatif exclu de l’export.</small>
   </div>
-  <button id="backEdit" class="panel" hidden>← Retour au montage</button>
   <div id="heatKey" hidden>Surplombs à vérifier</div>
  </section>
  <section class="presets" aria-label="Bibliothèque de modèles">
   <div class="libHead">
    <button id="presets" class="tab active"><i data-icon="squares"></i>Modèles</button>
    <button id="mine" class="tab"><i data-icon="folder"></i>Mes créations<span id="count"></span></button>
+   <button id="gallery" class="tab">Galerie</button>
    <div class="grow"></div>
    <button class="tab" id="foldShelf" title="Afficher ou masquer la liste de modèles" aria-label="Replier les modèles"><i data-icon="down"></i></button>
    <button class="tab" id="import" title="Ouvrir un projet Rave Mass (.json)" aria-label="Ouvrir un projet"><i data-icon="open"></i><span>Ouvrir un projet</span></button>
@@ -125,12 +121,14 @@
       <div class="subhead"><h2>Forme</h2><span id="shapeName"></span></div>
       <div id="shapes" role="group" aria-label="Forme du motif"></div>
       <div id="typePanel">
-       <label for="lettering">Texte</label><input id="lettering" type="text" maxlength="24" autocomplete="off" spellcheck="false">
+       <label for="lettering">Texte</label><input id="lettering" title="Place * entre les deux parties du texte pour les aligner autour de la mère." type="text" maxlength="24" autocomplete="off" spellcheck="false">
        <label for="typeface">Police</label><select id="typeface"></select>
        <div class="fontTools"><button type="button" class="btn" id="fontImport">Importer</button><button type="button" class="btn" id="fontImpact" title="Utiliser la police Impact installée sur Windows">Impact</button><button type="button" class="btn" id="fontItalic" aria-pressed="false" title="Incliner géométriquement cette couche de texte">Italique</button><button type="button" class="btn" id="fontRemove" title="Retirer la police locale" aria-label="Retirer la police locale" hidden>×</button></div>
        <input type="file" id="fontFile" accept=".ttf,.otf,font/ttf,font/otf" hidden>
       </div>
+      <div id="alignment" hidden style="grid-template-columns:repeat(4,1fr);gap:3px"><button class="btn" type="button" data-align="inner" title="Intérieur" aria-label="Intérieur" style="width:24%;padding:5px"><svg viewBox="0 0 42 20" width="36" height="20" stroke="currentColor" stroke-width="2"><path d="M21 1V19M2 6H17M2 14H17M25 6H40M25 14h7"/></svg></button><button class="btn" type="button" data-align="center" title="Centré" aria-label="Centré" style="width:24%;padding:5px"><svg viewBox="0 0 42 20" width="36" height="20" stroke="currentColor" stroke-width="2"><path d="M21 1V19M2 6H17M2 14H17M25 6H40M29 14h7"/></svg></button><button class="btn" type="button" data-align="outer" title="Extérieur" aria-label="Extérieur" style="width:24%;padding:5px"><svg viewBox="0 0 42 20" width="36" height="20" stroke="currentColor" stroke-width="2"><path d="M21 1V19M2 6H17M2 14H17M25 6H40M33 14h7"/></svg></button><button class="btn" type="button" data-align="justify" title="Justifié" aria-label="Justifié" style="width:24%;padding:5px"><svg viewBox="0 0 42 20" width="36" height="20" stroke="currentColor" stroke-width="2"><path d="M21 1V19M2 6H17M2 14H17M25 6H40M25 14h15"/></svg></button></div>
       <div id="geometry"></div>
+      <label id="adaptiveRow" class="checkRow" hidden title="Chanfrein plus doux sur les zones fines et les angles serrés, maillage fermé"><input type="checkbox" id="adaptiveBevel"> Chanfrein adaptatif (local)</label>
      </div>
      <div id="radialGroup">
       <label id="anchorLine">Position<select id="anchor"><option value="surface">Surface du support</option><option value="body">Corps du bijou</option><option value="envelope">Enveloppe extérieure</option><option value="inside">Depuis le bord intérieur</option><option value="through">Toute la paroi</option></select></label>
@@ -259,13 +257,17 @@
      <p id="overhangInfo" class="hint"></p>
      <p class="hint">Ce contrôle mesure seulement l’angle depuis le plateau. Il ne détecte pas les débuts de couches dans le vide. Vérifie les ailettes, les ponts et la voûte couche par couche dans le trancheur.</p>
     </div>
+    <div id="bedLimitBox" class="group">
+     <label class="checkRow"><input type="checkbox" id="bedLimit"> <span id="bedLimitLabel">Limiter au plateau 256 × 256 mm</span></label>
+     <div class="row"><label for="bedSize">Largeur</label><div class="val"><input id="bedSize" type="number" min="10" max="5000" step="0.1"><span>mm</span></div></div>
+     <div class="row"><label for="bedDepth">Profondeur</label><div class="val"><input id="bedDepth" type="number" min="10" max="5000" step="0.1"><span>mm</span></div></div>
+     <div class="row"><label for="bedMargin">Marge par bord</label><div class="val"><input id="bedMargin" type="number" min="0" max="60" step=".5" inputmode="decimal"><span>mm</span></div></div>
+     <p id="bedNotice" class="notice" role="status" hidden></p>
+    </div>
     <button class="btn primary" id="printExport"><i data-icon="download"></i>Exporter pour l’impression</button>
    </section>
   </div>
-  <div class="metrics">
-   <div title="Dimensions extérieures de la vue sans poignet ni modificateurs"><small><i data-icon="box"></i>Encombrement</small><span id="bounds"></span></div>
-   <div title="Volume du solide avant tranchage"><small><i data-icon="layers"></i><b id="volLabel">Volume</b></small><span id="volume"></span></div>
-  </div>
+
  </aside>
 </main>
 <dialog id="outputs" aria-labelledby="exportTitle">
@@ -281,7 +283,7 @@
      <picture><source media="(prefers-reduced-motion: reduce)" srcset="media/bobine-fixe.png"><img alt="" width="50" height="50" src="media/bobine.png"></picture>
      Soutenir sur Ko-fi
     </a>
-    <a href="https://www.youtube.com/@ERS115-23" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="4" fill="currentColor"/><path d="M10 8v8l6-4Z" fill="#22222b"/></svg>YouTube · ERS 115</a>
+    <a href="https://www.youtube.com/@ERS115-23" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="4" fill="currentColor"/><path d="M10 8v8l6-4Z" fill="#22222b"/></svg>YouTube</a>
    </div>
   </section>
   <div class="exportOptions">
@@ -302,7 +304,8 @@
   <button data-format="plates"><i data-icon="layers"></i><span>3MF multiplateau · bêta<small>Corps puis inserts à plat en quantité complète</small></span><i data-icon="download"></i></button>
   <button data-format="json"><i data-icon="save"></i><span>Projet modifiable · JSON<small>Pour rouvrir, partager ou créer une variante</small></span><i data-icon="download"></i></button>
  </div>
- <label id="bedLine">Plateau carré<select id="bed"><option>180</option><option>220</option><option>250</option><option selected>256</option><option>300</option><option>350</option></select> mm</label>
+ <div id="bedLine">Plateau <span id="bed"></span> mm · réglable dans Impression</div>
+ <label id="unzipLine" class="checkRow" hidden><input type="checkbox" id="autoUnzip"> Décompresser automatiquement après export ZIP · dossier voisin sécurisé</label>
  <div id="riskList"></div><p class="hint" id="formatInfo"></p>
  <details id="aiHelp"><summary>Créer une variante avec une IA</summary><p>Joins le projet JSON à ta demande. Essaie « Garde les dimensions et les identifiants des couches, change la répartition des motifs et renvoie le JSON complet. » Rouvre le fichier dans Rave Mass et vérifie le résultat avant impression.</p></details>
  <p id="exportStatus" aria-live="polite" role="status"></p>
@@ -316,7 +319,7 @@
    </div>
    <div class="social">
     <a id="githubLink" href="https://github.com/da23real" target="_blank" rel="noopener noreferrer" title="Profil GitHub de da23real"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18"/></svg><span>GitHub · da23real</span></a>
-    <a class="discord" href="https://discord.gg/yuyNPKDZv" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 11c0 5-4 8-9 8l-7 2 1-4c-2-1-3-3-3-6a9 8 0 1 1 18 0Z"/><path d="M7 11h2m2 0h2m2 0h2"/></svg>Discord ERS115</a>
+    <a class="discord" href="https://discord.gg/yuyNPKDZv" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 11c0 5-4 8-9 8l-7 2 1-4c-2-1-3-3-3-6a9 8 0 1 1 18 0Z"/><path d="M7 11h2m2 0h2m2 0h2"/></svg>Discord</a>
    </div>
   </section>
  </div>
@@ -328,7 +331,8 @@
  <section id="pocketView">
   <div class="pocketRow"><select id="pocketSelect" aria-label="Logement à examiner"></select>
    <div class="segments"><button id="beforePocket">Avant</button><button id="afterPocket">Après</button></div></div>
-  <canvas id="pocketMap" width="900" height="300"></canvas>
+  <label><input id="isolate" type="checkbox" checked> Isoler le logement · glisser pour tourner, molette pour zoomer</label>
+  <canvas style="touch-action:none;cursor:grab" id="pocketMap" width="900" height="420" tabindex="0" aria-label="Aperçu 3D interactif du logement : glisser pour tourner, molette pour zoomer"></canvas>
   <small id="pocketLegend"></small>
   <div class="pocketRow"><strong id="pocketMetric"></strong><small id="pocketDetail"></small></div>
  </section>
@@ -351,7 +355,11 @@
  <div id="body"></div>
  <div class="actions"><button type="button" class="btn" id="cancel">Annuler</button><button id="ok" type="submit" class="btn primary"></button></div>
 </form></dialog>
+<dialog id="dirtyDialog" aria-labelledby="dirtyTitle"><div class="heading"><h2 id="dirtyTitle">Modifications non enregistrées</h2></div>
+ <p id="dirtyText">Ce modèle contient des modifications non enregistrées. Que veux-tu faire ?</p>
+ <div class="actions dirtyActions"><button type="button" class="btn primary" id="dirtySave">Enregistrer</button><button type="button" class="btn" id="dirtyDiscard">Quitter sans enregistrer</button><button type="button" class="btn" id="dirtyCancel">Annuler</button></div>
+</dialog>
 <div id="toast" role="status" hidden></div>
 <script src="vendor/opentype.min.js"></script>
 <script type="module" src="app.mjs"></script>
-<dialog id="riskHelp"><form method="dialog"><h2 id="riskTitle"></h2><div id="riskFacts" class="riskFacts" aria-live="polite"></div><p id="riskDetail"></p><label><input id="skipRisk" type="checkbox"> Ne plus afficher ce message</label><button class="btn">Compris</button></form></dialog></body></html>
+<dialog id="riskHelp"><form method="dialog"><h2 id="riskTitle"></h2><div id="riskFacts" class="riskFacts" aria-live="polite"></div><p id="riskDetail"></p><label><input id="skipRisk" type="checkbox"> Ne plus afficher ce message</label><button class="btn">Compris</button></form></dialog><dialog id="community"></dialog></body></html>

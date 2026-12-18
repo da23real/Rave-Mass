@@ -4,14 +4,14 @@ const enc=new TextEncoder()
 const xml='<?xml version="1.0" encoding="UTF-8"?>'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const meta=(k,v)=>'<metadata key="'+k+'" value="'+esc(v)+'"/>'
-export function arrange({body,masters},bed=256){
- if(![180,220,250,256,300,350].includes(bed))throw Error('Plateau inconnu.')
+export function arrange({body,masters},bed=256,margin=7,depth=bed){
+ if(![bed,depth].every(x=>Number.isFinite(x)&&x>=10&&x<=5000))throw Error('Plateau inconnu.')
  const objects=[{m:body,qty:1,name:'Corps',role:0},...masters]
- const plates=[],space=bed-14
+ const plates=[],space=bed-2*Math.max(0,margin)
  for(const [index,obj]of objects.entries()){
   const {m,qty,name}=obj,[w,h]=m.size
-  if(w>space||h>space)throw Error('Plateau trop petit · '+name)
-  const nx=Math.floor((space+4)/(w+4)),ny=Math.floor((space+4)/(h+4))
+  if(w>space||h>depth-2*margin)throw Error('Plateau trop petit · '+name)
+  const nx=Math.floor((space+4)/(w+4)),ny=Math.floor((depth-2*margin+4)/(h+4))
   for(let offset=0;offset<qty;offset+=nx*ny){
    if(plates.length>=36)throw Error('Trop de plateaux. Réduis le nombre de variantes.')
    const n=Math.min(qty-offset,nx*ny)
@@ -21,7 +21,7 @@ export function arrange({body,masters},bed=256){
    for(let j=0;j<n;j++){
     const row=Math.floor(j/columns),cnt=Math.min(columns,n-row*columns)
     const x=(bed-w)/2+(j%columns-(cnt-1)/2)*(w+4)-m.min[0]
-    const y=(bed-h)/2+(row-(rows-1)/2)*(h+4)-m.min[1]
+    const y=(depth-h)/2+(row-(rows-1)/2)*(h+4)-m.min[1]
     items.push({id:index+1,instance:offset+j,x,y,z:-m.min[2]})
    }
    plates.push({name:name+' × '+n,items})
@@ -30,12 +30,12 @@ export function arrange({body,masters},bed=256){
  const cols=Math.ceil(Math.sqrt(plates.length))
  for(const [k,plate]of plates.entries())for(const item of plate.items){
   item.x+=k%cols*1.2*bed
-  item.y-=Math.floor(k/cols)*1.2*bed
+  item.y-=Math.floor(k/cols)*1.2*depth
  }
  return {objects,plates}
 }
-export function platesFile(kit,bed,zip){
- const {objects,plates}=arrange(kit,bed)
+export function platesFile(kit,bed,zip,margin=7,depth=bed){
+ const {objects,plates}=arrange(kit,bed,margin,depth)
  let resources='',build='',settings='',sheets='',seq=0
  for(const [i,{m,name}]of objects.entries()){
   const id=i+1
@@ -58,7 +58,7 @@ export function platesFile(kit,bed,zip){
   ['_rels/.rels',xml+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'],
   ['3D/3dmodel.model',model],
   ['Metadata/model_settings.config',xml+'<config>'+settings+sheets+'</config>'],
-  ['Metadata/project_settings.config',JSON.stringify({printable_area:['0x0',bed+'x0',bed+'x'+bed,'0x'+bed]})]
+  ['Metadata/project_settings.config',JSON.stringify({printable_area:['0x0',bed+'x0',bed+'x'+depth,'0x'+depth]})]
  ]
  return {bytes:zip(files.map(([k,v])=>[k,enc.encode(v)])),count:plates.length}
 }

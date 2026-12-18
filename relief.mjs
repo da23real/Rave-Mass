@@ -139,7 +139,7 @@ export function reliefPass({shape,holes,cutters,key,keep,options,report}){
   }
   const bevel=surfaces.filter(z=>z.src===rec&&z.added&&dot(z.normal,t.o.normal)>.001&&dot(z.normal,up)>=threshold(report.angle)).map(project)
   const ceiling=before.some(z=>z.src===rec&&Math.abs(dot(z.normal,t.o.normal))<.001)
-  report.pockets.push({id:t.a.id,name:t.a.name,letter:t.a.glyph?.char||'',seat:t.a.seat,outline,bevel,
+  report.pockets.push({frame:t.o,host:key?.o,id:t.a.id,name:t.a.name,letter:t.a.glyph?.char||'',seat:t.a.seat,outline,bevel,
    before:zone(before),after:zone(after),locked:!!(!ceiling||t.clipped||t.a.fix==='clip'||t.a.pierce||t.mount)})
  }
  return total
