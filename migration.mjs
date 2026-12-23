@@ -18,3 +18,9 @@ export function migrate(raw,version){
  })}
  return {model,notes,repairs}
 }
+export function convertLegacyToTube(raw){
+ const wasRound=raw?.shape===6&&raw?.section==='round'
+ const thickness=Number.isFinite(+raw?.t)?Math.max(1.5,Math.min(22,+raw.t)):4
+ const model={...raw,shape:6,section:'round',w:thickness,profile:raw?.profile==='legacy'?'chamfer':raw?.profile||'chamfer'}
+ return {model,changed:!wasRound,notes:wasRound?[]:['Ancienne création convertie en tube plein rond · section Ø'+thickness+' mm · couches conservées, ancien relief remplacé.']}
+}

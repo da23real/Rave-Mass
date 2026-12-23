@@ -1,4 +1,7 @@
+import {ovalPoint,endpoint,axes} from './oval.mjs'
 import {finish,layer} from './mesh.mjs'
+import {normalizeScoubidou} from './scoubidou.mjs'
+import {threadSizes,transition,shoulder} from './threads.mjs'
 // Dimensions in mm. Positive Z is the build direction, the underside is at Z=0.
 export const motifs = ['Prisme','Chevrons','Blocs','Croisillons','Hexagones','Pointe','Lisse']
 const piece=(name,type,shape,d,t,w,n,g,h,open,color)=>({name,type,shape,d,t,w,n,g,h,open,color})
@@ -14,7 +17,7 @@ export const isOpenwork=p=>p.shape===3||p.shape===4
 export const isSmooth=p=>p.shape===6
 export const multi=p=>p.shape<5
 export const palettes=['#e6e5f0','#e4bc7c','#33333d','#ff4ca4','#9d9cdb']
-export const defaults={tipRound:0,rail:0,edge:0,pose:'flat',profile:'chamfer',angle:45,alternate:0,tipWidth:21,pins:7,neck:.8,gap:3,standColor:'#535269',accent:'#ff53a8',partMode:'series'}
+export const defaults={crown:0,skin:"none",skinHeight:.4,skinPitch:6,ellipse:0,flatStand:false,female:false,tipRound:0,rail:0,edge:0,pose:'flat',profile:'chamfer',angle:45,alternate:0,tipWidth:21,pins:7,neck:.8,gap:3,standColor:'#535269',accent:'#ff53a8',partMode:'series',section:'flat',endsOn:false,studPitch:0,studFit:.12,standStyle:'vertical',standWall:false,standThread:'M4',standThreadLength:5}
 presets.push(
  {...piece('Impact','bracelet',0,66,4,36,12,1.4,8,0,0),profile:'chamfer',body:'#252631',decoration:'#dbddec',alternate:3},
  {...piece('Zénith','collier',5,144,11,17,1,1,22,105,3),profile:'round',pose:'feet',body:'#272835',decoration:'#ff4ca4'},
@@ -38,17 +41,22 @@ function studioClearance(p){
 }
 export function plateau(p){
  const r=p.d/2
- return p.pose==='feet'?Math.sqrt(r*r-p.open*p.open/4):p.pose==='stand'?r+p.t+(isSmooth(p)?0:p.h)+p.gap+6+studioClearance(p):0
+ if(p.open&&p.pose!=='flat'&&!p.endsOn&&(p.pose==='feet'||p.standStyle!=='cradle'))return ovalPoint(p,p.open/2,Math.sqrt(Math.max(0,r*r-p.open*p.open/4)))[1]
+ if(p.ellipse&&p.pose!=='flat'&&p.open&&p.endsOn)return endpoint(p)[1]+p.t/2+p.standThreadLength+transition(p)+shoulder(p)
+ if(p.pose!=='flat'&&p.open&&p.endsOn)return (r+p.t)*Math.sqrt(1-(p.open/p.d)**2)+(p.endsOn?p.standThreadLength+transition(p)+shoulder(p):0)
+ return p.pose==='feet'?Math.sqrt(r*r-p.open*p.open/4):p.pose==='stand'?axes(p).y+p.t+(isSmooth(p)?0:p.h)+p.gap+6+studioClearance(p):0
 }
 export function place(p,x,y,z,shade=1){
+ const srcX=x,srcY=y
+ ;[x,y]=ovalPoint(p,x,y)
  if(p.pose==='flat')return [x,y,z,shade]
  const r=p.d/2
- if(p.pose==='stand'){x=-x;y=-y}
- if(p.pose==='feet'&&y>0){
+ if(p.pose==='stand'&&(!p.open||p.standStyle==='cradle'&&!p.endsOn)){x=-x;y=-y}
+ if((p.pose==='feet'||p.pose==='stand'&&p.open&&p.standStyle!=='cradle')&&!p.endsOn&&srcY>0){
   // Sample the lower arc by its inside height. Across each section all
   // radii end on the same horizontal plane, with the exact requested gap.
   const rho=Math.hypot(x,y)
-  const y0=y*r/rho
+  const sr=Math.hypot(srcX,srcY),y0=ovalPoint(p,srcX*r/sr,srcY*r/sr)[1]
   x=Math.sign(x)*Math.sqrt(Math.max(0,rho*rho-y0*y0))
   y=y0
  }
@@ -73,23 +81,36 @@ export function limits(p){
  const collar=p.type==='collier', lace=isOpenwork(p)
  const d=collar?[100,210,.5]:[40,100,.5]
  const min=p.pose==='feet'?Math.max(10,Math.floor(p.d*.27)):0
- const open=collar?[Math.max(min,30),Math.floor(.97*p.d),1]:[min,Math.floor(.94*p.d),1]
+ const open=collar?[min,Math.floor(.97*p.d),1]:[min,Math.floor(.94*p.d),1]
  const span=(Math.PI*2-2*Math.asin(Math.min(open[1],p.open)/p.d))*(p.d/2+p.t)
  const minPitch=lace?10:5
  const n=[Math.max(4,Math.ceil(span/(p.d/2+p.t)/.96)),Math.min(64,Math.floor(span/minPitch)),1]
  const pitch=span/Math.min(n[1],Math.max(n[0],p.n))
  const g=[.2,Math.min(12, Math.floor(10*(pitch-(lace?9.5:4.5)))/10),.1]
- return {d:[d[0],d[1],.01],edge:[0,Math.floor(Math.min(p.t*.48,p.w*.46)*100)/100,.01],t:[1.5,22,.01],w:[lace?12:6,85,.01],n,g,h:[.5,lace?7:p.shape===5?38:18,.01],open,
-  angle:[30,70,1],tipWidth:[6,Math.min(60,Math.floor(span*.45)),.5],pins:[3,17,1],neck:[.5,1.8,.1],gap:[2,8,.5],alternate:[0,8,1]}
+ const tube=p.shape===6&&p.section==='round'
+ return {d:[d[0],d[1],.01],edge:[0,Math.floor(Math.min(p.t*.48,p.w*.46)*100)/100,.01],t:[1.5,tube?30:22,.01],w:[tube?1.5:lace?12:6,85,.01],n,g,h:[.5,lace?7:p.shape===5?38:18,.01],open,
+  angle:[30,70,1],tipWidth:[6,Math.min(60,Math.floor(span*.45)),.5],pins:[3,17,1],neck:[.5,1.8,.1],gap:[2,8,.5],alternate:[0,8,1],standThreadLength:[1.5,14,.1]}
 }
 export function normalize(raw){
  const p={...defaults,...raw,expert:raw.expert===true}
+ p.ellipse=Math.max(-100,Math.min(100,Number(p.ellipse)||0))
+ p.flatStand=raw.flatStand===true&&p.pose==='flat'
+ p.female=raw.female===true&&p.open>0&&p.section==='round'&&p.shape===6
+ p.printer=raw.printer==='mono'?'mono':'multi'
+ p.reliefMode=['none','always'].includes(raw.reliefMode)?raw.reliefMode:'smart'
+ for(const [k,min,max,value] of [['nozzle',.1,2,.4],['layerHeight',.04,1,.2],['lineWidth',.1,3,.45],['bridgeSpan',0,50,5],['overlapPct',1,100,50],['pocketDepth',.05,20,5]])
+  p[k]=Number.isFinite(raw[k])?Math.min(max,Math.max(min,raw[k])):value
+ p.marginZone=Math.max(2,Math.min(50,Number.isFinite(+raw.marginZone)?+raw.marginZone:5))
+ p.lining=Math.max(0,Math.min(10,+raw.lining||0))
+ p.edgeMode=['bounce','wrap'].includes(raw.edgeMode)||p.expert&&raw.edgeMode==='free'?raw.edgeMode:'limit'
  if(!['flat','feet','stand'].includes(p.pose))p.pose='flat'
  if(!['legacy','round','chamfer','concave','double'].includes(p.profile))p.profile='chamfer'
  if(!raw.profile&&raw.name&&presets.slice(0,6).some(q=>q.name===raw.name))p.profile='legacy'
  if(!['series','each'].includes(p.partMode))p.partMode='series'
  if(!['bracelet','collier'].includes(p.type))p.type='bracelet'
+ if(!['flat','round'].includes(p.section))p.section='flat'
  if(!Number.isInteger(p.shape)||!motifs[p.shape])p.shape=0
+ if(p.shape!==6)p.section='flat'
  if(!Number.isInteger(p.color)||p.color<0||p.color>4)p.color=0
  for(const key of ['body','decoration','accent','standColor']){
   if(typeof p[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(p[key]))p[key]=defaults[key]||palettes[p.color]
@@ -97,7 +118,7 @@ export function normalize(raw){
  for(const key of ['d','t','open','w','n','g','h','edge','angle','tipWidth','pins','neck','gap','alternate']){
   let [min,max,step]=limits(p)[key]
   if(p.expert){
-   const openMin=p.type==='collier'?Math.min(30,Math.max(0,p.d-.01)):p.pose==='feet'?1:0
+   const openMin=p.pose==='feet'?1:0
    const valid={d:[1,Infinity],w:[isOpenwork(p)?6:1,Infinity],t:[.1,Infinity],open:[openMin,Math.max(0,p.d-.01)],edge:[0,Math.min(p.t,p.w)*.499],angle:[.1,89.9],h:[.01,Infinity],g:[0,Math.max(0,(Math.PI*2-2*Math.asin(p.open/p.d))*(p.d/2+p.t)/p.n-.1)],n:[1,512],pins:[1,512],gap:[0,Infinity],neck:[.01,Infinity],alternate:[0,512]}
    if(valid[key])[min,max]=valid[key]
    if(!['n','pins','alternate'].includes(key))step=.01
@@ -106,18 +127,99 @@ export function normalize(raw){
   if(p.expert&&['d','t'].includes(key)&&x>16000)throw Error('Circonférence excessive pour le maillage.')
   p[key]=+Math.max(min,Math.min(max,Math.round(x/step)*step)).toFixed(2)
  }
- p.tipRound=Math.min(p.w/2,Math.max(0,Number(p.tipRound)||0))
+ if(p.section==='round')p.w=p.t
+ if(!['vertical','cradle'].includes(p.standStyle))p.standStyle='vertical'
+ if(!threadSizes.includes(p.standThread))p.standThread='M4'
+ if(raw.endsOn&&Number(p.standThread.slice(1))>Math.min(p.t,p.w))p.standThread=threadSizes.filter(k=>Number(k.slice(1))<=Math.min(p.t,p.w)).at(-1)||'M2'
+ p.endsOn=!p.female&&Math.min(p.t,p.w)>=2&&raw.endsOn===true&&!(p.pose==='stand'&&p.standStyle==='cradle')
+ p.studFit=Math.min(.35,Math.max(0,Number(raw.studFit??.12) || 0))
+ p.studPitch=Number(raw.studPitch)>0?Math.max(.3,Math.min(4,Number(raw.studPitch))):0
+ p.standWall=p.standWall===true
+ p.standThreadLength=+Math.max(1.5,Math.min(14,Math.round((Number.isFinite(Number(p.standThreadLength))?Number(p.standThreadLength):5)/.1)*.1)).toFixed(1)
+ if(!p.open||p.section!=='round')p.endsOn=p.female=false
+ p.scoubidou=normalizeScoubidou(raw.scoubidou)
+ p.internalSupports=false
+ p.supportPitch=Math.max(1.5,Math.min(40,Number(raw.supportPitch)||4))
+ p.supportContact=Math.max(.2,Math.min(1.2,Number(raw.supportContact)||.45))
+ p.crown=Math.min(20,Math.max(-Math.max(0,p.t-2*p.edge-.4),Number(p.crown)||0))
+ p.skin=['waves','grooves','diamond','facets','peaks','irregular'].includes(raw.skin)?raw.skin:'none'
+ p.skinHeight=Math.min(8,Math.max(0,Number(p.skinHeight)||0))
+ p.skinPitch=Math.min(80,Math.max(1,Number(p.skinPitch)||6))
+ p.tipRound=Math.min(p.section==="round"?p.t*.475:p.w/2,Math.max(0,Number(p.tipRound)||0))
  p.rail=p.rail?Math.min(p.w*.32,Math.max(.5,Number(p.rail)||0)):0
  return p
 }
 const TAU=2*Math.PI
 const lerp=(a,b,f)=>a+(b-a)*f
+// Solid round tube (torus) used by the smooth base when section is 'round'.
+// The circular section has diameter w = t, centered at the radial mid-wall.
+function tubeMesh(p,split,h=0){
+ const {d,t,w,open}=p, r=d/2, R=r+t, rc=r+t/2, rr=t/2
+ const angle=2*Math.asin(Math.min(1,open/d)), span=TAU-angle, start=Math.PI/2+angle/2
+ const unit=Math.min(.55,Math.max(.12,R*.039))
+ const N=Math.max(48,Math.ceil(span*rc/unit)), M=24, closed=open<1e-6
+ const verts=[],faces=[],roles=[]
+ const roundCap=!closed&&!p.endsOn&&p.pose==="flat"?Math.min(rr*.95,p.tipRound):0
+ const ring=closed?N:N+1
+ for(let i=0;i<ring;i++){
+  const a=start+roundCap/rc+(span-2*roundCap/rc)*i/(closed?N:Math.max(1,N))
+  const c=Math.cos(a),s=Math.sin(a)
+  for(let j=0;j<M;j++){
+   const b=TAU*j/M, rho=rc+rr*Math.cos(b), z=w/2+rr*Math.sin(b)
+   const pt=place(p,rho*c,rho*s,z,1)
+   verts.push([pt[0],pt[1],pt[2],1])
+  }
+ }
+ const id=(i,j)=>(closed?((i%N)*M+(j%M)):(i*M+(j%M)))
+ for(let i=0;i<(closed?N:N);i++)for(let j=0;j<M;j++){
+  const a=id(i,j),b=id(i+1,j),c=id(i+1,j+1),e=id(i,j+1)
+  faces.push([a,b,c],[a,c,e]);roles.push(0,0)
+ }
+ if(!closed){
+  const ends=[start,start+span]
+  for(const [k,a0] of ends.entries()){
+   const c=Math.cos(a0),s=Math.sin(a0),endY=p.endsOn?R*s+shoulder(p):rc*s
+   const ep=endpoint(p),endZ=p.standThreadLength+transition(p)
+   const pt=p.ellipse&&p.endsOn?(p.pose==='flat'?[Math.sign(c)*ep[0],ep[1]+rr+shoulder(p),w/2,1]:[Math.sign(c)*ep[0],0,endZ,1]):place(p,rc*c,endY,w/2,1)
+   let rim=p.endsOn?verts.length:id(k===0?0:N,0)
+   if(roundCap)for(let step=1;step<=8;step++){
+    const u=step*Math.PI/16,rad=rr-roundCap*(1-Math.cos(u)),theta=a0+(k?-1:1)*roundCap*(1-Math.sin(u))/rc
+    const next=verts.length
+    for(let j=0;j<M;j++){
+     const b=TAU*j/M,weight=Math.max(0,-Math.cos(b))**2,rho=rc+(rr+(rad-rr)*weight)*Math.cos(b)
+     verts.push(place(p,rho*Math.cos(theta),rho*Math.sin(theta),w/2+(rr+(rad-rr)*weight)*Math.sin(b),1))
+     const a=rim+j,b1=rim+(j+1)%M,x=next+j,y=next+(j+1)%M
+     faces.push(...(k===0?[[x,a,b1],[x,b1,y]]:[[a,x,y],[a,y,b1]]));roles.push(0,0)
+    }
+    rim=next
+   }
+   if(p.endsOn){
+    // Section terminale orthogonale aux deux axes filetés parallèles.
+    for(let j=0;j<M;j++){
+     const b=TAU*j/M
+     verts.push(p.ellipse?(p.pose==='flat'?[pt[0]+Math.sign(c)*rr*Math.cos(b),pt[1],w/2+rr*Math.sin(b),1]:[pt[0]+Math.sign(c)*rr*Math.cos(b),rr*Math.sin(b),endZ,1]):place(p,rc*c+Math.sign(c)*rr*Math.cos(b),endY,w/2+rr*Math.sin(b),1))
+    }
+    for(let j=0;j<M;j++){
+     const a=id(k===0?0:N,j),b=id(k===0?0:N,j+1),u=rim+j,v=rim+(j+1)%M
+     faces.push(...(k===0?[[u,a,b],[u,b,v]]:[[a,u,v],[a,v,b]]));roles.push(0,0)
+    }
+   }
+   const center=verts.length;verts.push([pt[0],pt[1],pt[2],1])
+   for(let j=0;j<M;j++){
+    const a=rim+j,b=rim+(j+1)%M
+    faces.push(k===0?[center,a,b]:[center,b,a]);roles.push(0)
+   }
+  }
+ }
+ return finish(verts,faces,{p,roles,parts:[],rad:R+h,step:span*R/Math.max(4,p.n),actualH:h,coreEnd:0,tube:true})
+}
 // The same indexed triangles drive the viewer, volume computation and STL.
 // Outer surface in (arc length, height), mirrored at the inner radius.
 // Only free edges are capped. This also forms the internal walls of all cutouts.
 export function build(raw,split=false){
  const p=normalize(raw), {d,t,w,n,g,open,shape}=p
  const h=isSmooth(p)?0:Math.min(p.h,printableRelief(p))
+ if(shape===6&&p.section==='round')return tubeMesh(p,split,h)
  const layers=[],outer=[],inner=[],divider=[],roles=[]
  let cell=0
  const edgeFall=p.pose==='flat'&&p.profile!=='legacy'?Math.min(1,1/Math.tan(p.angle*Math.PI/180)):1
@@ -136,7 +238,9 @@ export function build(raw,split=false){
   const dy=Math.max(0,rd-Math.min(z,w-z))
   const trim=rd-Math.sqrt(Math.max(0,rd*rd-dy*dy))
   const k=verts.length, a=start+(trim+s*(1-2*trim/intervals))/R, cs=Math.cos(a),sn=Math.sin(a)
-  const inset=shape!==6&&p.edge===0?0:Math.max(0,ch-Math.min(z,w-z))
+  const end=Math.min(s,intervals-s)*(1-2*trim/intervals)+trim
+  const gap=rd&&shape===6?rd-Math.hypot(Math.max(0,rd-end),dy)-Math.min(0,Math.max(rd-end,rd-Math.min(z,w-z))):Math.min(z,w-z)
+  const inset=shape!==6&&p.edge===0?0:Math.max(0,ch-Math.max(0,gap))
   const curved=shape>=5&&p.profile==='round'
   const roll=curved?t*.5*(1-Math.sqrt(Math.max(0,1-(2*z/w-1)**2)))*.996:0
   const fillet=curved&&ch>0?ch-Math.sqrt(Math.max(0,ch*ch-inset*inset)):
@@ -144,7 +248,16 @@ export function build(raw,split=false){
    p.profile==='double'?(inset<=ch/2?inset*.55:.275*ch+(inset-ch/2)*1.45):inset
   const ui=shape===6?fillet:curved?roll:inset*edgeFall
   const uo=shape===6?fillet:curved?roll:p.profile==='legacy'?inset:0
-  const radius=R-uo
+  let radius=R-uo
+  if(shape===6){
+   radius+=p.crown*(1-(2*z/w-1)**2)
+   if(p.skin!=='none'){
+    const u=s/intervals*Math.max(1,Math.round(intervals/p.skinPitch)),v=z/p.skinPitch
+    const tri=q=>1-2*Math.abs(q-Math.floor(q)-.5)
+    const f=p.skin==='waves'?.5-.5*Math.cos(TAU*u):p.skin==='grooves'?Math.min(1,4*tri(u)):p.skin==='diamond'?Math.min(tri(u+v),tri(u-v)):p.skin==='peaks'?tri(u)*tri(v):p.skin==='irregular'?.5+.25*Math.sin(TAU*(u+v))+.25*Math.cos(TAU*(2*u-v)):tri(u)
+    radius+=f*p.skinHeight*Math.min(1,Math.max(0,gap)/Math.max(.5,ch))
+   }
+  }
   const pt=(a,shade)=>place(p,a*cs,a*sn,z,shade)
   const basePt=pt(radius,ao)
   const raised=depth>1e-8?pt(radius+depth,ao):basePt
@@ -191,16 +304,20 @@ export function build(raw,split=false){
  }
  if(shape>=5){
   const mid=intervals/2, extent=p.tipWidth/2
-  const columns=[0,mid-extent,mid-.3,mid+.3,mid+extent,intervals]
+  const columns=shape===6&&open&&p.tipRound&&ch>0?
+   [...new Set([0,ch/2,ch,intervals-ch,intervals-ch/2,intervals].filter(x=>x>=0&&x<=intervals))].sort((a,b)=>a-b):
+   [0,mid-extent,mid-.3,mid+.3,mid+extent,intervals]
   const fillets=Array.from({length:10},(_,i)=>ch*(1-Math.cos(i*Math.PI/18)))
   let zs=shape===6&&p.profile==='double'?[0,ch/2,ch,w/2,w-ch,w-ch/2,w]:shape===6&&['round','concave'].includes(p.profile)?[...fillets,...fillets.map(z=>w-z),w*.5]:p.profile==='round'?Array.from({length:41},(_,j)=>w*(1-Math.cos(Math.PI*j/40))/2):[0,ch,w*.5,w-ch,w]; zs=[...new Set(zs.map(z=>Math.round(z*1e6)/1e6))].sort((a,b)=>a-b); if(zs.length<2)zs=[0,w]
   const band=Math.min(w*.41,extent)
   const ends=open&&p.tipRound?Array.from({length:13},(_,i)=>p.tipRound*(1-Math.cos(i*Math.PI/24))).flatMap(z=>[z,w-z]):[]
-  const heights=[...new Set([...ends,...zs,w/2-band,w/2-.3,w/2+.3,w/2+band].map(z=>Math.round(z*1e6)/1e6))].sort((a,b)=>a-b)
+  const samples=shape===6&&(p.crown||p.skin!=='none')?Math.min(200,Math.max(24,Math.ceil(w*8/p.skinPitch))):0
+  const levels=samples?Array.from({length:samples+1},(_,i)=>w*i/samples):[]
+  const heights=[...new Set([...levels,...ends,...zs,w/2-band,w/2-.3,w/2+.3,w/2+band].map(z=>Math.round(z*1e6)/1e6))].sort((a,b)=>a-b)
   let last
   for(let i=1;i<columns.length;i++){
    let l=columns[i-1],rr=columns[i]
-   const count=Math.ceil((rr-l)/(i===2||i===4?Math.min(unit,1):unit))
+   const count=Math.ceil((rr-l)/(shape===6&&p.skin!=="none"?Math.min(unit,p.skinPitch/12):i===2||i===4?Math.min(unit,1):unit))
    for(let j=i===1?0:1;j<=count;j++){
     const s=lerp(l,rr,j/count)
     const col=heights.map(z=>{
@@ -418,7 +535,7 @@ export function inspect(mesh){
 export function stl(mesh){
  const {faces,verts,normals}=mesh
  const buf=new ArrayBuffer(84+50*faces.length),dv=new DataView(buf)
- new Uint8Array(buf).set(new TextEncoder().encode('RAVE MASS V8.06 | da23real | STL binary | mm | Z up'))
+ new Uint8Array(buf).set(new TextEncoder().encode('RAVE MASS V8.17 | da23real | STL binary | mm | Z up'))
  dv.setUint32(80,faces.length,true)
  let i=84
  for(let k=0;k<faces.length;k++){

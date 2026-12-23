@@ -1,4 +1,4 @@
-# Rave Mass · V8.06
+# Rave Mass · V8.17
 
 [Ouvrir l’atelier dans le navigateur](https://da23real.github.io/Rave-Mass/) · [Chaîne vidéo](https://www.youtube.com/@ERS115-23)
 
@@ -7,19 +7,19 @@ Rave Mass est un éditeur de bijoux paramétriques pour impression 3D. Pars d’
 ## 1. Créer et imprimer
 
 - **Express** permet de personnaliser un modèle. **Studio** donne accès aux couches mères et filles, aux pièces intégrées et aux inserts séparés.
-- **Enregistrer** conserve une création dans ce navigateur pour cette origine. Pour passer d’un appareil ou d’un hébergement à l’autre, exporte le projet modifiable en JSON puis utilise **Ouvrir un projet**.
+- **Enregistrer** conserve une création dans ce navigateur pour cette origine. Pour passer d’un appareil ou d’un hébergement à l’autre, exporte le projet modifiable au format RVM ou JSON puis utilise **Ouvrir un projet**.
 - **Pièces séparées** fournit un STL à plat par variante. Le nom indique combien d’exemplaires imprimer. **Assemblage** conserve les répétitions en position pour un import simultané.
-- Vérifie les appuis, les jeux et les premières couches dans ton trancheur. Les alertes géométriques donnent des estimations. Déclic et le 3MF multiplateau restent expérimentaux.
+- Vérifie les appuis, les jeux et les premières couches dans ton trancheur. Les alertes géométriques donnent des estimations. Le 3MF multiplateau reste expérimental.
 
-## 2. Nouveautés de la V8.06
+## 2. Nouveautés de la V8.17
 
-- **Même découpe sur toutes les pièces.** Une découpe retire la matière de chaque pièce traversée, y compris les inserts. L’œil masque uniquement la couche à l’écran. Vérifie les anciens projets avant impression, car les couches précédemment désactivées participent désormais à la fabrication.
-- **Aperçu automatique.** Glisse pour tourner le bijou, utilise Alt et le mouvement horizontal pour pivoter autour de l’axe de vision. Double-clique pour recentrer. Le calcul des logements et des découpes se termine après la manipulation.
-- **Lettrage.** Place un astérisque entre deux mots, par exemple `Urban*Kiz`, pour les aligner de chaque côté d’un motif. Le chanfrein adaptatif préserve les détails fins.
-- **Impression.** Règle la largeur, la profondeur et la marge du plateau. Vérifie les surplombs en 3D avant de choisir une correction à l’export.
-- **Projets.** Utilise **Mes créations → + Nouveau** pour repartir d’un anneau lisse. Un avertissement signale les modifications non enregistrées lors du changement de modèle.
-- **Partage.** La flèche d’export permet de préparer une description pour une plateforme 3D ou de copier un lien contenant les réglages du projet. Toute personne disposant du lien peut consulter le contenu partagé. Les polices locales ne sont pas incluses.
-- **Galerie.** Le bouton **+ Soumettre** prépare une proposition avec photo ou projet. Vérifie son contenu puis transmets-la volontairement à da23real pour validation.
+- **Inserts**. Choisis une base plane pour poser la pièce à plat ou une base courbe pour suivre le bracelet. Les anciens clips sont convertis en inserts à coller. Vérifie les anciens projets avant de relancer une impression.
+- **Contours imbriqués**. Ajoute une fille à un contour pour épouser son ouverture. Le jeu par côté, la profondeur et le relief restent réglables.
+- **Préparation de l’impression**. Les petits supports cassables remplacent le chanfrein de fabrication quand la géométrie le permet. Garde corps et supports alignés à l’import. Pour les contours en pièces séparées, le fond détachable ajoute une fine membrane à retirer.
+- **Formes**. Essaie les textures ajourées, l’évasement et l’arrondi intérieur aux extrémités d’un torque rond posé à plat, sans filetage.
+- **Partage**. Un projet RVM peut inclure des glyphes locaux si tu disposes des droits nécessaires. Vérifie les crédits et les ressources avant diffusion.
+
+[Lire les conseils de modélisation et d’impression](Documentation/NOTICE-V8.17.md). La tenue des pièces et des attaches dépend du filament et des réglages. Commence par un essai.
 
 L’interface est disponible en français, anglais, allemand, italien et espagnol. Les calculs restent locaux. Les compteurs d’utilisation de Rave Mass sont désactivés dans cette publication.
 

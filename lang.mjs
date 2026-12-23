@@ -93,7 +93,6 @@ Creuser dans|Recess in|Aussparung in|Scava in|Ahuecar en
 Automatique|Automatic|Automatisch|Automatico|Automático
 Pièce mère|Parent part|Hauptteil|Parte madre|Pieza madre
 À coller|Glue-in|Kleben|Da incollare|Para pegar
-À clipser · bêta|Snap-fit · beta|Clip · Beta|Scatto · beta|Clip · beta
 Saillie du cran|Latch reach|Rastüberstand|Sporgenza|Resalte
 Jeu par côté|Gap per side|Spiel je Seite|Gioco per lato|Holgura por lado
 Jeu au fond|Bottom gap|Bodenspiel|Gioco sul fondo|Holgura al fondo
@@ -550,7 +549,323 @@ Inserts à plat|Flat inserts|Flach liegende Einsätze|Inserti in piano|Insertos 
 À vérifier|Check|Prüfen|Da verificare|Revisar
 Sections protégées|Protected sections|Geschützte Abschnitte|Sezioni protette|Secciones protegidas
 Profil d’origine. Choisis une pente pour le modifier.|Original profile. Select a slope to edit.|Originalprofil. Neigung wählen.|Profilo originale. Scegli pendenza.|Perfil original. Elige pendiente.`
-const entries=[words,phrases,tips].join('\n').split('\n').map(line=>line.split('|'))
+const additions817=`Ellipse ·|Ellipse ·|Ellipse ·|Ellisse ·|Elipse ·
+Joins le fichier JSON téléchargé à ton message.|Attach the downloaded JSON to your message.|Die heruntergeladene JSON-Datei anhängen.|Allega al messaggio il file JSON scaricato.|Adjunta el JSON descargado al mensaje.
+Enregistrer sous…|Save as…|Speichern unter…|Salva come…|Guardar como…
+Enregistrer comme base…|Save as base…|Als Basis speichern…|Salva come base…|Guardar como base…
+Partager par e-mail|Share by email|Per E-Mail teilen|Invia via e-mail|Compartir por correo
+Partager via 3Dgirl|Share via 3Dgirl|Über 3Dgirl teilen|Condividi con 3Dgirl|Compartir con 3Dgirl
+Embases / filetages|Mounts / threads|Sockel / Gewinde|Basi / filetti|Bases / roscas
+Poignet|Wrist|Handgelenk|Polso|Muñeca
+Tour de poignet|Wrist circumference|Handgelenkumfang|Giro polso|Contorno de muñeca
+Profil de personne|Wearer profile|Trägerprofil|Profilo persona|Perfil personal
+Poignet (cm)|Wrist (cm)|Handgelenk (cm)|Polso (cm)|Muñeca (cm)
+Mes bases|My bases|Meine Basen|Le mie basi|Mis bases
+Désactivés|Disabled|Deaktiviert|Disattivati|Desactivados
+Perçages dans le tube plein|Holes in solid tube|Bohrungen im Vollstab|Fori nel tubo pieno|Perforaciones en tubo macizo
+Nombre|Count|Anzahl|Numero|Cantidad
+Diamètre du cordon|Cord diameter|Schnurdurchmesser|Diametro cordino|Diámetro del cordón
+Jeu|Clearance|Spiel|Gioco|Holgura
+Autour du tube|Around tube|Um den Stab|Attorno al tubo|Alrededor del tubo
+Le long du tube|Along tube|Längs am Stab|Lungo il tubo|A lo largo del tubo
+Duos opposés|Opposite pairs|Gegenüberliegende Paare|Coppie opposte|Pares opuestos
+Position angulaire|Angular position|Winkelposition|Posizione angolare|Posición angular
+Écart des rangées|Row spacing|Reihenabstand|Distanza file|Separación de filas
+Position de la section|Section position|Querschnittslage|Posizione sezione|Posición de sección
+Écart départ / arrivée|Start / end offset|Versatz Start / Ende|Scarto inizio / fine|Desfase inicio / fin
+Longueur mesurée sur l’axe. 0 mm traverse la section. Inclinaison depuis la normale vers le sens du collier.|Axial length. 0 mm drills through. Tilt from the normal along the necklace.|Axiallänge. 0 mm bohrt durch. Neigung von der Normalen in Kettenrichtung.|Lunghezza assiale. 0 mm per forare da parte a parte. Inclinazione dalla normale lungo la collana.|Longitud axial. 0 mm atraviesa la sección. Inclinación desde la normal hacia el collar.
+Longueur interne|Internal length|Innenlänge|Lunghezza interna|Longitud interna
+Inclinaison|Tilt|Neigung|Inclinazione|Inclinación
+Rotation spirale|Spiral rotation|Spiraldrehung|Rotazione a spirale|Giro en espiral
+Dissocier en découpes rondes|Split into round cuts|In Rundschnitte teilen|Separa in tagli rotondi|Separar en cortes redondos
+Vue des perçages (repères orange)|Hole view (orange markers)|Bohrungen (orange Marken)|Vista fori (segni arancioni)|Vista de perforaciones (marcas naranjas)
+Découper le corps seul · préserver les inserts|Cut body only · preserve inserts|Nur Körper schneiden · Einsätze erhalten|Taglia solo il corpo · mantieni inserti|Cortar solo el cuerpo · conservar insertos
+Contour extérieur|Outer outline|Außenkontur|Contorno esterno|Contorno exterior
+Suivre la mère|Follow parent|Hauptform folgen|Segui madre|Seguir madre
+Libre|Free|Frei|Libero|Libre
+Même forme|Same shape|Gleiche Form|Stessa forma|Misma forma
+Cercle|Circle|Kreis|Cerchio|Círculo
+Carré|Square|Quadrat|Quadrato|Cuadrado
+Type|Type|Typ|Tipo|Tipo
+Plein|Solid|Voll|Pieno|Macizo
+Contour|Outline|Kontur|Contorno|Contorno
+Texture ajourée|Openwork texture|Durchbruchmuster|Trama traforata|Textura calada
+Bulle|Bubble|Blase|Bolla|Burbuja
+Largeur (mm)|Width (mm)|Breite (mm)|Larghezza (mm)|Ancho (mm)
+Réseau|Lattice|Gitter|Reticolo|Red
+Nid d’abeille|Honeycomb|Waben|Nido d’ape|Panal
+Grille droite|Straight grid|Gerades Raster|Griglia dritta|Rejilla recta
+Diagonale|Diagonal|Diagonal|Diagonale|Diagonal
+Triangles|Triangles|Dreiecke|Triangoli|Triángulos
+Fentes|Slots|Schlitze|Fessure|Ranuras
+Organique|Organic|Organisch|Organico|Orgánico
+Densité (%)|Density (%)|Dichte (%)|Densità (%)|Densidad (%)
+Épaisseur (mm)|Thickness (mm)|Dicke (mm)|Spessore (mm)|Espesor (mm)
+Orientation (°)|Orientation (°)|Ausrichtung (°)|Orientamento (°)|Orientación (°)
+Profil intérieur|Inner profile|Innenprofil|Profilo interno|Perfil interior
+Ogive|Arch|Spitzbogen|Ogiva|Ojiva
+Trapèze|Trapezoid|Trapez|Trapezio|Trapecio
+Personnalisé|Custom|Individuell|Personalizzato|Personalizado
+Bord → centre|Edge → center|Rand → Mitte|Bordo → centro|Borde → centro
+Coque (mm)|Shell (mm)|Hülle (mm)|Guscio (mm)|Carcasa (mm)
+Hauteur intérieure (mm)|Inner height (mm)|Innenhöhe (mm)|Altezza interna (mm)|Altura interior (mm)
+Appui (mm)|Support (mm)|Auflage (mm)|Appoggio (mm)|Apoyo (mm)
+Surface|Surface|Oberfläche|Superficie|Superficie
+Aucun|None|Kein|Nessuno|Ninguno
+Facettes|Facets|Facetten|Faccette|Facetas
+Pointes|Spikes|Spitzen|Punte|Puntas
+Ondulations|Waves|Wellen|Onde|Ondas
+Stries|Ridges|Rillen|Striature|Estrías
+Irrégulier|Irregular|Unregelmäßig|Irregolare|Irregular
+Diamant|Diamond|Diamant|Diamante|Diamante
+Amplitude (mm)|Amplitude (mm)|Amplitude (mm)|Ampiezza (mm)|Amplitud (mm)
+Période (mm)|Period (mm)|Periode (mm)|Periodo (mm)|Período (mm)
+Graine|Seed|Startwert|Seme|Semilla
+Courbure|Curvature|Krümmung|Curvatura|Curvatura
+Rigide|Rigid|Starr|Rigido|Rígido
+Suivre l’anneau|Follow ring|Ring folgen|Segui anello|Seguir anillo
+Envelopper le tube|Wrap around tube|Stab umschließen|Avvolgi tubo|Envolver tubo
+Excentration extérieure (mm)|Outward offset (mm)|Außenversatz (mm)|Scarto esterno (mm)|Desfase exterior (mm)
+Ø intérieur (mm)|Inner Ø (mm)|Innen-Ø (mm)|Ø interno (mm)|Ø interior (mm)
+Ø extérieur (mm)|Outer Ø (mm)|Außen-Ø (mm)|Ø esterno (mm)|Ø exterior (mm)
+Inclinaison (°)|Tilt (°)|Neigung (°)|Inclinazione (°)|Inclinación (°)
+0 pour un diamètre automatique. Une excentration positive dégage le côté peau.|0 sets diameter automatically. A positive offset clears the skin side.|0 wählt den Durchmesser automatisch. Positiver Versatz schafft Platz zur Haut.|0 imposta il diametro automatico. Uno scarto positivo libera il lato pelle.|0 ajusta el diámetro automáticamente. Un desfase positivo deja espacio junto a la piel.
+Vis décoratives en façade|Decorative front screws|Zierschrauben vorn|Viti decorative frontali|Tornillos decorativos frontales
+Activer le taraudage|Enable tapping|Innengewinde aktivieren|Attiva filettatura|Activar roscado
+Diamètre maximal (M)|Maximum diameter (M)|Max. Durchmesser (M)|Diametro massimo (M)|Diámetro máximo (M)
+Adapter à la largeur|Fit to width|An Breite anpassen|Adatta alla larghezza|Ajustar al ancho
+Nombre maximal par motif|Maximum per motif|Maximum pro Motiv|Massimo per motivo|Máximo por motivo
+Espacement (mm)|Spacing (mm)|Abstand (mm)|Distanza (mm)|Espaciado (mm)
+Placement|Placement|Platzierung|Posizione|Posición
+Aperçu des têtes|Preview heads|Schraubenköpfe zeigen|Anteprima teste|Vista de cabezas
+Épaissir (mm)|Thicken (mm)|Verdicken (mm)|Ispessisci (mm)|Engrosar (mm)
+Arrondi + (mm)|Rounding + (mm)|Rundung + (mm)|Arrotonda + (mm)|Redondeo + (mm)
+Pli (%)|Fold (%)|Falte (%)|Piega (%)|Pliegue (%)
+Distorsion · vague (%)|Wave distortion (%)|Wellenverformung (%)|Distorsione onda (%)|Distorsión de onda (%)
+Inclinaison (%)|Tilt (%)|Neigung (%)|Inclinazione (%)|Inclinación (%)
+Évasement (%)|Flare (%)|Aufweitung (%)|Svasatura (%)|Ensanchamiento (%)
+Chanfrein de l’insert|Insert bevel|Einsatzfase|Smusso inserto|Bisel del inserto
+Bas (ancien)|Bottom (legacy)|Unten (alt)|Sotto (vecchio)|Inferior (antiguo)
+Base courbe|Curved base|Gebogene Basis|Base curva|Base curva
+Base plane|Flat base|Flache Basis|Base piana|Base plana
+À visser|Screw-in|Schraubbar|A vite|Atornillado
+⚙ Réglages de la fixation|⚙ Fastener settings|⚙ Befestigung|⚙ Opzioni fissaggio|⚙ Ajustes de fijación
+Vis et embase|Screw and mount|Schraube und Sockel|Vite e base|Tornillo y base
+M2 à M5|M2 to M5|M2 bis M5|Da M2 a M5|M2 a M5
+Vis|Screw|Schraube|Vite|Tornillo
+Ø passage|Through Ø|Bohrungs-Ø|Ø passaggio|Ø de paso
+Ø tête fraisée|Countersunk head Ø|Senkkopf-Ø|Ø testa svasata|Ø cabeza avellanada
+Profondeur fraisage|Countersink depth|Senktiefe|Profondità svasatura|Profundidad avellanado
+Embase de centrage|Centering mount|Zentriersockel|Base centraggio|Base de centrado
+Aucune|None|Keine|Nessuna|Ninguna
+Ronde|Round|Rund|Tonda|Redonda
+Taraudage femelle dans l’insert|Internal thread in insert|Innengewinde im Einsatz|Filetto interno nell’inserto|Rosca hembra en inserto
+Trous taraudés|Threaded holes|Gewindebohrungen|Fori filettati|Agujeros roscados
+Centré sur l’embase|Centered on mount|Zentriert am Sockel|Centrato sulla base|Centrado en la base
+Centré + taraudages en façade sur le tracé|Centered + front threads on path|Mittig + Frontgewinde am Pfad|Centrato + filetti sul tracciato|Centrado + roscas frontales en trazado
+Longueur du trou (mm)|Hole length (mm)|Bohrlänge (mm)|Lunghezza foro (mm)|Longitud de orificio (mm)
+Placement sur squelette|Skeleton placement|Platzierung am Skelett|Posizione scheletro|Posición en esqueleto
+Échelle du tracé|Path scale|Pfadmaßstab|Scala tracciato|Escala del trazado
+Épaissir la base|Thicken base|Basis verstärken|Ispessisci base|Engrosar base
+Vis traversante libre dans le support, tête fraisée côté intérieur. L’embase ronde est interchangeable et le taraudage femelle reste dans l’insert.|Through screw with countersunk head inside. Round mounts are interchangeable. The internal thread stays in the insert.|Durchgangsschraube mit Senkkopf innen. Runde Sockel sind austauschbar. Das Innengewinde bleibt im Einsatz.|Vite passante a testa svasata interna. Base tonda intercambiabile. Il filetto resta nell’inserto.|Tornillo pasante con cabeza avellanada interior. La base redonda es intercambiable. La rosca queda en el inserto.
+Emboîtement dans la mère|Fit in parent|Sitz in Hauptform|Incastro nella madre|Encaje en madre
+épaisseur au centre|center thickness|Mittendicke|spessore al centro|espesor central
+jeu par côté|clearance per side|Spiel je Seite|gioco per lato|holgura por lado
+Étoiles|Stars|Sterne|Stelle|Estrellas
+Pastilles|Discs|Scheiben|Dischi|Discos
+Étendue (%)|Span (%)|Spanne (%)|Estensione (%)|Extensión (%)
+Entre les centres extrêmes (mm)|Between outermost centers (mm)|Abstand äußerer Mittelpunkte (mm)|Tra centri estremi (mm)|Entre centros extremos (mm)
+Dissocier|Unlink|Trennen|Separa|Separar
+Au bord|At edge|Am Rand|Sul bordo|Al borde
+Hériter de la base|Inherit from base|Von Basis übernehmen|Eredita dalla base|Heredar de la base
+Limite|Limit|Grenze|Limite|Límite
+Rebond|Bounce|Abprallen|Rimbalzo|Rebote
+Retour|Return|Rücklauf|Ritorno|Retorno
+Répartition du tube|Tube distribution|Stabverteilung|Distribuzione tubo|Distribución del tubo
+Chanfrein de pièce|Part bevel|Teilfase|Smusso pezzo|Bisel de pieza
+Haut|Top|Oben|Alto|Arriba
+Tout le pourtour|Entire perimeter|Gesamter Umfang|Tutto il perimetro|Todo el perímetro
+Bouchon cassable|Breakaway plug|Abbrechstopfen|Tappo staccabile|Tapón desprendible
+Brins|Strands|Stege|Fili|Hebras
+Membrane|Membrane|Membran|Membrana|Membrana
+Largeur des brins|Strand width|Stegbreite|Larghezza fili|Ancho de hebras
+Attache|Tab|Lasche|Linguetta|Pestaña
+Inclinaison du trou|Hole tilt|Bohrwinkel|Inclinazione foro|Inclinación del orificio
+Angle sur le tube|Angle on tube|Winkel am Stab|Angolo sul tubo|Ángulo en tubo
+Miroir total|Full mirror|Vollständig spiegeln|Specchio completo|Espejo total
+Activer la répétition|Enable repeat|Wiederholung aktivieren|Attiva ripetizione|Activar repetición
+Active le déploiement pour créer une vague de variantes à partir de cette sélection.|Enable rollout to create a wave of variants from this selection.|Aktiviere die Wiederholung für eine Variantenwelle aus dieser Auswahl.|Attiva la ripetizione per creare un’onda di varianti dalla selezione.|Activa la repetición para crear una onda de variantes de esta selección.
+Évolution distorsion|Distortion change|Verformungsänderung|Variazione distorsione|Cambio de distorsión
+Étapes|Steps|Schritte|Passi|Pasos
+Distance initiale|Initial distance|Startabstand|Distanza iniziale|Distancia inicial
+Éloignement|Separation|Entfernung|Distanziamento|Separación
+Évolution taille|Size change|Größenänderung|Variazione dimensione|Cambio de tamaño
+Évolution relief|Relief change|Reliefänderung|Variazione rilievo|Cambio de relieve
+Rotation par étape|Rotation per step|Drehung je Schritt|Rotazione per passo|Giro por paso
+Amplitude vague|Wave amplitude|Wellenamplitude|Ampiezza onda|Amplitud de onda
+Longueur vague|Wavelength|Wellenlänge|Lunghezza d’onda|Longitud de onda
+Irrégularité|Irregularity|Unregelmäßigkeit|Irregolarità|Irregularidad
+Section plate|Flat section|Flachprofil|Sezione piatta|Sección plana
+Tube plein rond|Solid round tube|Runder Vollstab|Tubo pieno tondo|Tubo redondo macizo
+Ellipse|Ellipse|Ellipse|Ellisse|Elipse
+Horizontale　 ·　 Cercle　 ·　 Verticale|Horizontal · Circle · Vertical|Waagerecht · Kreis · Senkrecht|Orizzontale · Cerchio · Verticale|Horizontal · Círculo · Vertical
+Fermé|Closed|Geschlossen|Chiuso|Cerrado
+Repères indicatifs|Guidelines|Richtwerte|Indicazioni|Orientaciones
+tour|circumference|Umfang|circonferenza|contorno
+Ø intérieur|inner Ø|Innen-Ø|Ø interno|Ø interior
+jeu radial|radial clearance|Radialspiel|gioco radiale|holgura radial
+Vérifie aussi le passage de la main.|Check hand clearance too.|Handdurchlass prüfen.|Verifica il passaggio della mano.|Comprueba el paso de la mano.
+Épaisseur de doublure prévue (mm)|Lining thickness (mm)|Futterdicke (mm)|Spessore fodera (mm)|Espesor del forro (mm)
+Arrondi des bouts|Round ends|Enden abrunden|Arrotonda estremità|Redondear extremos
+Bombé|Crown|Wölbung|Bombatura|Abombado
+Interdire les motifs hors zone|Keep motifs inside area|Motive im Bereich halten|Limita i motivi alla zona|Limitar motivos a la zona
+Chanfrein des logements|Pocket bevel|Taschenfase|Smusso sedi|Bisel de alojamientos
+Correction|Correction|Korrektur|Correzione|Corrección
+Intelligent|Smart|Intelligent|Intelligente|Inteligente
+Systématique|Always|Immer|Sempre|Siempre
+Maximum (mm)|Maximum (mm)|Maximum (mm)|Massimo (mm)|Máximo (mm)
+Limité à la profondeur de chaque zone. Le chanfrein de la pièce se règle dans Motif.|Limited by local depth. Set the part bevel under Motif.|Auf lokale Tiefe begrenzt. Teilfase im Motiv einstellen.|Limitato alla profondità locale. Regola lo smusso del pezzo in Motivo.|Limitado a la profundidad local. Ajusta el bisel de la pieza en Motivo.
+Partie sans motif (mm)|Plain length (mm)|Freier Bereich (mm)|Tratto liscio (mm)|Tramo liso (mm)
+Lisse|Smooth|Glatt|Liscio|Liso
+Amplitude|Amplitude|Amplitude|Ampiezza|Amplitud
+Période|Period|Periode|Periodo|Período
+Convertir cette ancienne création en tube rond|Convert this older design to a round tube|Alten Entwurf in Rundstab umwandeln|Converti il vecchio modello in tubo tondo|Convertir este diseño antiguo a tubo redondo
+Extrémités et présentoir|Ends and stand|Enden und Ständer|Estremità ed espositore|Extremos y expositor
+Berceau · sans filetage|Cradle · no thread|Halter · ohne Gewinde|Culla · senza filetto|Cuna · sin rosca
+Filetage mâle|Male thread|Außengewinde|Filetto maschio|Rosca macho
+Taraudage femelle tangent|Tangential internal thread|Tangentiales Innengewinde|Filetto femmina tangente|Rosca hembra tangente
+Diamètre nominal|Nominal diameter|Nenndurchmesser|Diametro nominale|Diámetro nominal
+Longueur du filetage|Thread length|Gewindelänge|Lunghezza filetto|Longitud de rosca
+Pas (mm, 0 = standard)|Pitch (mm, 0 = standard)|Steigung (mm, 0 = Standard)|Passo (mm, 0 = standard)|Paso (mm, 0 = estándar)
+Jeu radial (mm)|Radial clearance (mm)|Radialspiel (mm)|Gioco radiale (mm)|Holgura radial (mm)
+Pied large effilé, colonne centrale, branches montantes et appui supérieur détachable. À plat, le berceau suit le dessous du bijou.|Wide tapered base, central column, rising arms and removable top support. Flat cradle follows the underside.|Breiter konischer Fuß, Mittelsäule, aufsteigende Arme und lösbare obere Stütze. Flach folgt der Halter der Unterseite.|Piede largo rastremato, colonna centrale, bracci rialzati e supporto superiore staccabile. In piano segue la base del gioiello.|Pie ancho cónico, columna central, brazos elevados y apoyo superior desmontable. En plano la cuna sigue la base de la joya.
+Profil des bords|Edge profile|Kantenprofil|Profilo bordi|Perfil de bordes
+Présentoir facultatif|Optional stand|Optionaler Ständer|Espositore opzionale|Expositor opcional
+Berceau continu sous le bijou|Continuous cradle under jewelry|Durchgehender Halter unter dem Schmuck|Culla continua sotto il gioiello|Cuna continua bajo la joya
+Fixation murale|Wall mount|Wandhalterung|Fissaggio a parete|Fijación mural
+Ancien berceau|Legacy cradle|Alter Halter|Vecchia culla|Cuna antigua
+Imprimante|Printer|Drucker|Stampante|Impresora
+Monocolore|Single color|Einfarbig|Monocolore|Monocolor
+Multicolore|Multicolor|Mehrfarbig|Multicolore|Multicolor
+Inserts séparés par défaut pour les nouveaux motifs.|New motifs default to separate inserts.|Neue Motive als separate Einsätze.|Nuovi motivi come inserti separati.|Nuevos motivos como insertos separados.
+Buse (mm)|Nozzle (mm)|Düse (mm)|Ugello (mm)|Boquilla (mm)
+Couche (mm)|Layer (mm)|Schicht (mm)|Strato (mm)|Capa (mm)
+Largeur du trait (mm)|Line width (mm)|Linienbreite (mm)|Larghezza linea (mm)|Ancho de línea (mm)
+Pont maximal (mm)|Max bridge (mm)|Max. Brücke (mm)|Ponte max (mm)|Puente máx. (mm)
+Recouvrement minimal (%)|Min overlap (%)|Min. Überlappung (%)|Sovrapposizione min (%)|Solape mín. (%)
+Colorer les surplombs|Color overhangs|Überhänge färben|Colora sporgenze|Colorear voladizos
+À éviter|Avoid|Vermeiden|Da evitare|Evitar
+Problème|Problem|Problem|Problema|Problema
+Critique|Critical|Kritisch|Critico|Crítico
+Agrandir les surplombs|Magnify overhangs|Überhänge vergrößern|Ingrandisci sporgenze|Ampliar voladizos
+portée estimée|estimated span|geschätzte Spannweite|campata stimata|luz estimada
+La carte colore les pentes selon l’angle. Le mode Intelligent estime en plus les appuis par couche dans les logements. Vérifie les ailettes, les ponts et la voûte couche par couche dans le trancheur.|Colors show slope. Smart mode also estimates support in pockets per layer. Check fins, bridges and arches layer by layer in the slicer.|Farben zeigen die Neigung. Der intelligente Modus schätzt Auflagen in Taschen je Schicht. Lamellen, Brücken und Bögen im Slicer schichtweise prüfen.|I colori mostrano la pendenza. La modalità intelligente stima anche gli appoggi nelle sedi per strato. Verifica alette, ponti e archi strato per strato nello slicer.|El color indica la pendiente. El modo inteligente estima apoyos por capa en los alojamientos. Revisa aletas, puentes y arcos capa a capa en el laminador.
+Carte des orientations|Orientation map|Ausrichtungskarte|Mappa orientamenti|Mapa de orientaciones
+Préparation avant export|Pre-export checks|Exportvorbereitung|Preparazione export|Preparación de exportación
+Éviter les supports · préparation proposée avant export|Avoid supports · optional pre-export checks|Stützen vermeiden · optionale Exportvorbereitung|Evita supporti · preparazione facoltativa|Evitar soportes · preparación opcional
+Analyser îlots, ponts et surplombs|Analyze islands, bridges and overhangs|Inseln, Brücken und Überhänge prüfen|Analizza isole, ponti e sporgenze|Analizar islas, puentes y voladizos
+La préparation est indicative et ne bloque jamais la création ni l’export.|Checks are advisory. You can always edit or export.|Prüfung ist unverbindlich. Bearbeiten und Export bleiben möglich.|Controllo indicativo. Puoi sempre modificare ed esportare.|La revisión es orientativa. Puedes crear y exportar igualmente.
+Petits supports cassables au lieu du chanfrein|Small breakaway supports instead of bevel|Kleine Abbrechstützen statt Fase|Piccoli supporti staccabili al posto dello smusso|Pequeños soportes desprendibles en lugar del bisel
+Attache (mm)|Tab (mm)|Lasche (mm)|Linguetta (mm)|Pestaña (mm)
+Vérifie l’accès pour le retrait. Imprime le corps et ses supports ensemble, sans déplacement.|Check removal access. Print body and supports together without moving them.|Zugang zum Entfernen prüfen. Körper und Stützen zusammen ohne Verschieben drucken.|Verifica l’accesso per la rimozione. Stampa corpo e supporti insieme senza spostarli.|Comprueba el acceso para retirarlos. Imprime cuerpo y soportes juntos sin moverlos.
+Fond détachable des contours · pièces séparées|Detachable outline base · separate parts|Abnehmbarer Konturboden · Einzelteile|Fondo staccabile dei contorni · pezzi separati|Fondo desmontable de contornos · piezas separadas
+Image|Image|Bild|Immagine|Imagen
+Notice|Guide|Anleitung|Guida|Guía
+Projet Rave Mass · RVM|Rave Mass project · RVM|Rave-Mass-Projekt · RVM|Progetto Rave Mass · RVM|Proyecto Rave Mass · RVM
+Projet et miniature|Project and thumbnail|Projekt und Miniatur|Progetto e miniatura|Proyecto y miniatura
+Crédits et ressources du projet|Credits and project resources|Mitwirkende und Projektressourcen|Crediti e risorse del progetto|Créditos y recursos del proyecto
+Auteur|Author|Autor|Autore|Autor
+Licence|License|Lizenz|Licenza|Licencia
+J’ai les droits de partage des glyphes locaux et je les inclus dans le RVM.|I can share these local glyphs and include them in the RVM.|Ich darf diese lokalen Glyphen teilen und nehme sie ins RVM auf.|Ho i diritti per condividere i glifi locali e li includo nel RVM.|Tengo derechos para compartir los glifos locales y los incluyo en el RVM.
+Appliquer une adaptation|Apply adjustment|Anpassung übernehmen|Applica modifica|Aplicar ajuste
+Rotation à gauche · Déplacement à droite · Zoom à la molette · Double-clic pour recentrer|Left to rotate · Right to pan · Wheel to zoom · Double-click to center|Links drehen · Rechts verschieben · Rad zoomen · Doppelklick zentrieren|Sinistro ruota · Destro sposta · Rotella zoom · Doppio clic centra|Izquierdo girar · Derecho desplazar · Rueda zoom · Doble clic centrar
+Isoler la zone|Isolate area|Bereich isolieren|Isola zona|Aislar zona
+Correction pour cet export|Correction for this export|Korrektur für diesen Export|Correzione per questo export|Corrección para esta exportación
+Profondeur maximale par zone. Les parois et les logements voisins peuvent la réduire.|Maximum depth per area. Walls and adjacent pockets may reduce it.|Maximale Tiefe je Bereich. Wände und Nachbartaschen können sie begrenzen.|Profondità massima per zona. Pareti e sedi adiacenti possono ridurla.|Profundidad máxima por zona. Las paredes y alojamientos vecinos pueden reducirla.
+Exporter avec le chanfrein|Export with bevel|Mit Fase exportieren|Esporta con smusso|Exportar con bisel
+Exporter sans chanfrein de logement|Export without pocket bevel|Ohne Taschenfase exportieren|Esporta senza smusso sede|Exportar sin bisel de alojamiento
+Isoler le logement · gauche pour tourner, droit pour déplacer, molette pour zoomer, double-clic pour recentrer|Isolate pocket · left to rotate, right to pan, wheel to zoom|Tasche isolieren · links drehen, rechts verschieben, Rad zoomen|Isola sede · sinistro ruota, destro sposta, rotella zoom|Aislar alojamiento · izquierdo girar, derecho desplazar, rueda zoom
+Choisis un projet RVM ou JSON exporté depuis Rave Mass.|Choose an RVM or JSON exported from Rave Mass.|RVM oder JSON aus Rave Mass wählen.|Scegli un RVM o JSON esportato da Rave Mass.|Elige un RVM o JSON exportado desde Rave Mass.
+Vérifie le modèle avant l’export|Check design before exporting|Modell vor Export prüfen|Verifica prima di esportare|Comprueba antes de exportar
+Corriger|Fix|Korrigieren|Correggi|Corregir
+Exporter quand même|Export anyway|Trotzdem exportieren|Esporta comunque|Exportar de todos modos
+Embases et filetages|Mounts and threads|Sockel und Gewinde|Basi e filetti|Bases y roscas
+Avant de porter ton bijou|Before wearing your jewelry|Vor dem Tragen|Prima di indossare il gioiello|Antes de llevar la joya
+Le contact prolongé de la pièce imprimée avec la peau n’est pas garanti sans risque. Prévois une doublure textile douce à l’intérieur et indique son épaisseur dans Base.|Prolonged skin contact with the print may carry risks. Add a soft fabric lining and enter its thickness under Base.|Längerer Hautkontakt mit dem Druck kann Risiken bergen. Weiches Stofffutter vorsehen und die Dicke unter Basis eintragen.|Il contatto prolungato con la pelle può comportare rischi. Prevedi una fodera morbida e indicane lo spessore in Base.|El contacto prolongado con la piel puede implicar riesgos. Añade un forro textil suave e indica su espesor en Base.
+Teste une colle polymère souple compatible avec ton filament et ton tissu sur une chute. Laisse durcir selon la notice et évite tout contact de la colle avec la peau.|Test flexible polymer glue compatible with the filament and fabric on a scrap. Let it cure as directed and avoid skin contact.|Flexiblen geeigneten Polymerkleber an einem Rest testen. Nach Anleitung aushärten lassen und Hautkontakt vermeiden.|Prova su uno scarto una colla polimerica flessibile adatta al filamento e al tessuto. Lascia indurire come indicato ed evita il contatto con la pelle.|Prueba en un retal un adhesivo polimérico flexible compatible con el filamento y la tela. Deja curar según las instrucciones y evita el contacto con la piel.
+Options d’enregistrement|Save options|Speicheroptionen|Opzioni di salvataggio|Opciones de guardado
+Masquer|Hide|Ausblenden|Nascondi|Ocultar
+Afficher les occurrences|Show instances|Instanzen anzeigen|Mostra copie|Mostrar copias
+Occurrences|Instances|Instanzen|Copie|Copias
+Sélectionner|Select|Auswählen|Seleziona|Seleccionar
+Marge latérale insuffisante pour ce motif.|Not enough side clearance for this motif.|Zu wenig seitlicher Abstand für dieses Motiv.|Margine laterale insufficiente per questo motivo.|Margen lateral insuficiente para este motivo.
+Informations sur les embases et filetages|About mounts and threads|Infos zu Sockeln und Gewinden|Informazioni su basi e filetti|Información sobre bases y roscas
+Emplacement du bijou|Jewelry position|Schmuckposition|Posizione gioiello|Posición de la joya
+Ouvrir un projet Rave Mass (.rvm, .json)|Open Rave Mass project (.rvm, .json)|Rave-Mass-Projekt öffnen (.rvm, .json)|Apri progetto Rave Mass (.rvm, .json)|Abrir proyecto de Rave Mass (.rvm, .json)
+Réinitialiser|Reset|Zurücksetzen|Ripristina|Restablecer
+Distance depuis le bord et hauteur de 0 à 1. Exemple 0,0;0.4,0.7;1,1|Edge distance and height from 0 to 1. Example 0,0;0.4,0.7;1,1|Randabstand und Höhe von 0 bis 1. Beispiel 0,0;0.4,0.7;1,1|Distanza dal bordo e altezza da 0 a 1. Esempio 0,0;0.4,0.7;1,1|Distancia al borde y altura de 0 a 1. Ejemplo 0,0;0.4,0.7;1,1
+Barre|Bar|Balken|Barra|Barra
+Scoubidous · découpe ronde|Laces · round cut|Bänder · Rundschnitt|Cordini · taglio tondo|Cordones · corte circular
+Bourrelet|Rim|Wulst|Bordo|Reborde
+Anneau plat|Flat ring|Flacher Ring|Anello piatto|Anillo plano
+Anneau bombé|Domed ring|Gewölbter Ring|Anello bombato|Anillo abombado
+Bosse|Bump|Erhebung|Rigonfiamento|Bulto
+Gorge|Groove|Nut|Gola|Ranura
+Limité au relief de la couche|Limited to layer relief|Auf Ebenenrelief begrenzt|Limitato al rilievo dello strato|Limitado al relieve de capa
+Dessous de la pièce|Underside of part|Unterseite des Teils|Fondo del pezzo|Parte inferior de la pieza
+Première mère|First parent|Erste Hauptform|Prima madre|Primera madre
+Étendue|Span|Spanne|Estensione|Extensión
+Section de l’anneau|Ring cross-section|Ringquerschnitt|Sezione anello|Sección del anillo
+Forme du bijou|Jewelry shape|Schmuckform|Forma gioiello|Forma de la joya
+Largeur du bijou dans l’axe de l’anneau.|Width along the ring axis.|Breite entlang der Ringachse.|Larghezza lungo l’asse dell’anello.|Ancho en el eje del anillo.
+Diamètre libre à l’intérieur du bijou. Sur un bras fermé, prévois le passage de la main.|Clear inside diameter. Allow room for the hand on closed bracelets.|Lichter Innendurchmesser. Bei geschlossenen Reifen die Hand berücksichtigen.|Diametro interno libero. Lascia spazio per la mano nei bracciali chiusi.|Diámetro interior libre. Deja paso a la mano en pulseras cerradas.
+Minimum conseillé|Suggested minimum|Empfohlenes Minimum|Minimo consigliato|Mínimo recomendado
+Passage libre entre les deux extrémités, mesuré en ligne droite au bord intérieur.|Straight gap between ends at the inner edge.|Gerader Abstand der Enden an der Innenkante.|Spazio tra le estremità misurato in linea retta sul bordo interno.|Distancia recta entre extremos en el borde interior.
+À plat sur un tube rond, adoucit uniquement l’arête intérieure au contact de la peau.|On flat round tubes, rounds just the inner skin-side edge.|Bei flach liegendem Rundstab nur hautseitige Innenkante abrunden.|Su tubo tondo in piano arrotonda solo il bordo interno a contatto con la pelle.|En el tubo redondo horizontal solo redondea el borde interior junto a la piel.
+Épaisseur radiale de l’anneau de base, hors relief.|Radial ring thickness without relief.|Radiale Ringdicke ohne Relief.|Spessore radiale senza rilievo.|Espesor radial sin relieve.
+Centre de la face extérieure. Une valeur négative creuse la base.|Center of outer face. Negative values hollow the base.|Mitte der Außenfläche. Negative Werte höhlen die Basis aus.|Centro esterno. Valori negativi scavano la base.|Centro de la cara exterior. Los valores negativos ahuecan la base.
+Rayon ou chanfrein sur les quatre bords de la section.|Radius or bevel on all four edges.|Radius oder Fase an allen vier Kanten.|Raggio o smusso sui quattro bordi.|Radio o bisel en los cuatro bordes.
+Hauteur de la texture extérieure.|Outer texture height.|Höhe der Außenstruktur.|Altezza trama esterna.|Altura de textura exterior.
+Espacement des stries.|Ridge spacing.|Rillenabstand.|Spaziatura striature.|Espacio entre estrías.
+Prisme|Prism|Prisma|Prisma|Prisma
+Chevrons|Chevrons|Winkel|Spine di pesce|Espigas
+Blocs|Blocks|Blöcke|Blocchi|Bloques
+Nombre de motifs sur la partie pleine du tour.|Motifs on the solid arc.|Motive auf dem Vollbogen.|Motivi sull’arco pieno.|Motivos en el arco macizo.
+Largeur de la séparation mesurée le long de la surface extérieure de la base.|Gap along the outer surface of the base.|Abstand entlang der Außenfläche.|Spazio lungo la superficie esterna.|Separación en la superficie exterior.
+Hauteur du motif au-dessus de la base, vers l’extérieur.|Motif height above the base.|Motivhöhe über der Basis.|Altezza motivo sulla base.|Altura del motivo sobre la base.
+Largeur le long de la courbe au sommet.|Width along the top curve.|Breite entlang der oberen Kurve.|Larghezza lungo la curva superiore.|Ancho a lo largo de la curva superior.
+Couleur du motif|Motif color|Motivfarbe|Colore motivo|Color del motivo
+Appliquer|Apply|Anwenden|Applica|Aplicar
+Intervalle de répétition de la couleur secondaire.|Secondary color repeat interval.|Intervall der Zweitfarbe.|Intervallo del colore secondario.|Intervalo de color secundario.
+Nombre de colonnes de soutien sous l’anneau.|Support columns under ring.|Stützsäulen unter dem Ring.|Colonne di supporto sotto l’anello.|Columnas de apoyo bajo el anillo.
+Diamètre des zones amincies. À valider par un essai matière.|Narrow section diameter. Check with a material test.|Durchmesser der Engstellen. Mit Materialprobe prüfen.|Diametro zone assottigliate. Verifica con una prova materiale.|Diámetro de zonas finas. Verifica con una prueba de material.
+Distance entre l’enveloppe extérieure et le berceau.|Gap between outer shell and cradle.|Abstand von Außenhülle zu Halter.|Distanza tra esterno e culla.|Distancia entre exterior y cuna.
+Non précisée|Unspecified|Nicht angegeben|Non specificata|Sin especificar
+Sous|Below|Unter|Sotto|Bajo
+Pièces intégrées par défaut pour les nouveaux motifs.|New motifs default to built-in parts.|Neue Motive als integrierte Teile.|Nuovi motivi come pezzi integrati.|Nuevos motivos como piezas integradas.
+Fond détachable|Detachable base|Abnehmbarer Boden|Fondo staccabile|Fondo desmontable
+Petits supports cassables|Small breakaway supports|Kleine Abbrechstützen|Supporti staccabili|Soportes desprendibles
+Fixer comme valeur par défaut|Set as default|Als Standard festlegen|Imposta come predefinito|Fijar por defecto
+Rétablir ma valeur par défaut|Restore my default|Meinen Standard laden|Ripristina il mio valore|Restaurar mi valor
+Oublier ma valeur par défaut|Forget my default|Meinen Standard löschen|Dimentica il mio valore|Olvidar mi valor
+Rétablir la valeur d’origine|Restore original value|Originalwert wiederherstellen|Ripristina originale|Restaurar valor original
+Préférence mise à jour|Preference updated|Einstellung aktualisiert|Preferenza aggiornata|Preferencia actualizada
+Stockage local indisponible|Local storage unavailable|Lokaler Speicher nicht verfügbar|Memoria locale non disponibile|Almacenamiento local no disponible
+La fille doit rester dans sa mère.|Child must stay inside parent.|Unterform muss in der Hauptform bleiben.|La figlia deve restare nella madre.|La hija debe quedar dentro de la madre.
+Ouverture trop petite ou divisée pour la fille.|Opening too small or split for child.|Öffnung zu klein oder geteilt.|Apertura troppo piccola o divisa.|Abertura pequeña o dividida.
+Aucune correction des logements.|No pocket corrections.|Keine Taschenkorrektur.|Nessuna correzione sedi.|Sin correcciones de alojamientos.
+Les anneaux nécessitent un tube rond.|Rings require a round tube.|Ringe erfordern Rundstab.|Gli anelli richiedono un tubo tondo.|Los anillos requieren tubo redondo.
+Perçage impossible.|Cannot drill.|Bohrung unmöglich.|Foro impossibile.|Perforación imposible.
+Structure invalide. Vérifie les dimensions.|Invalid structure. Check dimensions.|Ungültige Struktur. Maße prüfen.|Struttura non valida. Verifica le dimensioni.|Estructura no válida. Comprueba las dimensiones.
+Taille RVM invalide|Invalid RVM size|Ungültige RVM-Größe|Dimensione RVM errata|Tamaño RVM incorrecto
+RVM endommagé|Damaged RVM|RVM beschädigt|RVM danneggiato|RVM dañado
+Archive RVM incomplète|Incomplete RVM archive|Unvollständiges RVM-Archiv|Archivio RVM incompleto|Archivo RVM incompleto
+Glyphe invalide|Invalid glyph|Ungültige Glyphe|Glifo non valido|Glifo no válido
+toute l’épaisseur de la base.|full base thickness.|gesamte Basisdicke.|intero spessore base.|todo el espesor de la base.
+stabilité pied|base stability|Standfestigkeit|stabilità base|estabilidad de base
+à vérifier|check|prüfen|verificare|comprobar
+Choisis une deuxième couleur pour rythmer la série.|Choose a second color to alternate motifs.|Zweitfarbe zum Wechseln wählen.|Scegli un secondo colore per alternare i motivi.|Elige otro color para alternar motivos.`
+const entries=[words,phrases,tips,additions817].join('\n').split('\n').map(line=>line.split('|'))
 const map=new Map(entries.map(row=>[row[0],row]))
 const originals=new WeakMap()
 let lang=0
@@ -560,6 +875,18 @@ function translate(s){
  const exact=map.get(key)
  if(exact)return s.replace(key,()=>exact[lang])
  if(!/[a-zÀ-ÿ]/i.test(key))return s
+ const dynamic=[
+  [/^De ([-\d.,]+) à ([-\d.,]+) mm$/,['$1–$2 mm','$1–$2 mm','$1–$2 mm','$1–$2 mm']],
+  [/^paroi de (.+) mm\.$/,['wall $1 mm.','Wand $1 mm.','parete $1 mm.','pared de $1 mm.']],
+  [/^(\d+) sur (\d+) motifs dans la teinte secondaire\.$/,['$1 of $2 motifs in secondary color.','$1 von $2 Motiven in Zweitfarbe.','$1 motivi su $2 nel secondo colore.','$1 de $2 motivos en el color secundario.']],
+  [/^Relief limité à (.+) mm pour la pente choisie\. Augmente la largeur ou réduis l’angle\.$/,['Relief limited to $1 mm. Increase width or reduce angle.','Relief auf $1 mm begrenzt. Breite erhöhen oder Winkel verringern.','Rilievo limitato a $1 mm. Aumenta la larghezza o riduci l’angolo.','Relieve limitado a $1 mm. Aumenta el ancho o reduce el ángulo.']],
+  [/^(\d+) appuis?(?: supérieurs?)? détachables?$/,['Removable supports $1','Abnehmbare Stützen $1','Supporti rimovibili $1','Soportes desmontables $1']],
+  [/^(.+) mm de filetage (M[\d.]+)$/,['$1 mm of $2 thread','$1 mm Gewinde $2','$1 mm di filetto $2','$1 mm de rosca $2']]
+ ]
+ if(!key.includes(' · '))for(const [re,sentences] of dynamic)if(re.test(key))return s.replace(key,()=>key.replace(re,sentences[lang-1]))
+ for(const prefix of ['Ronde','Afficher les occurrences','Occurrences','Appliquer','Sous','Sélectionner','portée estimée','tour','Ø intérieur','jeu radial','épaisseur au centre','jeu par côté','stabilité pied']){
+  if(!key.includes(' · ')&&key.startsWith(prefix+' ')&&map.has(prefix))return s.replace(prefix,()=>map.get(prefix)[lang])
+ }
  if(key.startsWith('Pour repousser la pièce')){
   let result=s
   for(const k of ['Pour repousser la pièce depuis l’intérieur.','Un trou par lettre.','Ø conseillé au maximum'])result=result.replace(k,map.get(k)[lang])
@@ -622,7 +949,7 @@ export function guide(notes){
  if(!lang)return notes
  const instructions=[
  ['Insert séparé','Select the parent, add a child and set its orbit radius. Under Separate insert, choose Body or Parent part for the pocket. Depth zero leaves the surface untouched. Preview the body STL. For a removable parent, check its own STL too.','Hauptform wählen, Kindform hinzufügen und Radius einstellen. Unter Loser Einsatz das Ziel wählen. Tiefe null erzeugt keine Aussparung. Körper-STL prüfen, bei losen Hauptformen auch deren Einzeldatei.','Seleziona la madre, aggiungi la figlia e regola il raggio. In Inserto separato scegli il corpo o la madre. Profondità zero lascia la superficie intatta. Controlla lo STL del corpo e quello della madre.','Elige la madre, añade una hija y ajusta el radio. En Inserto separado elige el cuerpo o la madre. La profundidad cero deja la superficie intacta. Revisa el STL del cuerpo y el de la madre.'],
- ['À clipser · bêta','Try Déclic on a smooth base. Two flexible tabs on a hexagon or rectangle engage in side notches. Leave 0.8 mm around the pocket. Test fit before duplicating.','Déclic auf glatter Basis testen. Zwei flexible Laschen an einem Sechs- oder Rechteck greifen in seitliche Kerben. 0,8 mm Wand lassen. Erst ein Exemplar prüfen.','Prova Déclic su una base liscia. Due linguette su esagono o rettangolo si incastrano in tacche laterali. Lascia 0,8 mm di parete. Verifica prima un inserto.','Prueba Déclic en una base lisa. Dos pestañas de un hexágono o rectángulo encajan en muescas laterales. Deja 0,8 mm de pared. Prueba primero una pieza.'],
+ ['Base courbe','Use a curved base to follow the bracelet. Choose a flat base for printing on a bed. Check the fit before gluing.','Gebogene Basis folgt dem Reif. Flache Basis zum Drucken auf der Platte wählen. Vor dem Kleben Passung prüfen.','La base curva segue il bracciale. Per il piano di stampa scegli una base piana. Prova prima di incollare.','La base curva sigue la pulsera. Elige la plana para imprimir en la cama. Prueba antes de pegar.'],
  ['Texte','Choose Aa. Use Cut to engrave or Built-in part with Full wall for flush lettering. Keep tiny accents in mind.','Aa wählen. Zum Gravieren Ausschnitt wählen, für bündige Schrift Einzelteil und Ganze Wand. Auf kleine Akzente achten.','Scegli Aa. Per incidere usa Taglio, per testo a filo Parte integrata e Intera parete. Controlla gli accenti.','Elige Aa. Para grabar usa Corte. Para letras al ras usa Pieza integrada y Toda la pared. Revisa las tildes.'],
  ['Pièces séparées','Individual STL gives one copy, ZIP includes quantities. Multi-plate repeats the parts. Check size, orientation and supports in the slicer. Modifiers require the assembly ZIP.','Einzel-STL enthält eine Kopie, ZIP die Stückzahlen. Mehrplatten enthält die Wiederholungen. Maße, Ausrichtung und Stützen prüfen. Für Modifikatoren Montage-ZIP nutzen.','Ogni STL contiene una copia. ZIP indica le quantità. Il multipiatto crea le ripetizioni. Verifica dimensioni, orientamento e supporti. Per i modificatori usa lo ZIP montato.','Cada STL trae una copia. El ZIP indica cantidades. Multibandeja crea las repeticiones. Revisa medidas, orientación y soportes. Para modificadores usa ZIP montado.'],
  ['Dimensions','Allow room for the hand on closed bracelets. After selecting a slider, P/L adjusts it, O/K makes fine adjustments and I/J larger ones.','Bei geschlossenen Reifen die Hand berücksichtigen. Regler auswählen, P/L ändert den Wert, O/K fein, I/J grob.','Per bracciali chiusi considera la mano. Seleziona un cursore, P/L regola, O/K passi fini, I/J grandi.','Deja paso para la mano en pulseras cerradas. Selecciona un control y ajusta con P/L, O/K para pasos finos e I/J para grandes.']

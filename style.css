@@ -313,8 +313,8 @@ dialog::backdrop{background:#08080ca8;backdrop-filter:blur(3px)}
 .segments button:disabled{opacity:.55}
 .segments svg{width:18px;height:18px}
 #legacy{margin-top:-2px;font-size:.8rem}
-#swatches,#tryGroup button{display:inline-flex;align-items:center;gap:10px;font-size:.85rem;font-weight:650}
-#swatches{padding:0 13px;height:40px;margin-right:auto}
+#fixInfo,#tryGroup button{display:inline-flex;align-items:center;gap:10px;font-size:.85rem;font-weight:650}
+#fixInfo{padding:0 13px;height:40px;margin-right:auto}
 #colorsMini{display:flex;padding-left:4px}
 #colorsMini i,.palette button{background:linear-gradient(145deg,#fff5,transparent 42%,#0004),var(--tone)}
 #colorsMini i{width:21px;height:21px;box-shadow:0 0 0 1px #27272c;border:1px solid #ffffff3d;border-radius:50%;margin-left:-5px}
@@ -323,7 +323,7 @@ dialog::backdrop{background:#08080ca8;backdrop-filter:blur(3px)}
 #tryGroup button[aria-pressed=true]{background:#ff62ac20;color:var(--hot)}
 #tryGroup #tune{width:31px;padding:0}
 #tryGroup #tune svg{width:17px}
-#tryGroup button:hover,#swatches:hover{background-color:#383840}
+#tryGroup button:hover,#fixInfo:hover{background-color:#383840}
 #wristPanel{position:absolute;bottom:73px;right:var(--edge);background:#1b1b20f7;width:254px;padding:15px 17px;border-radius:12px;box-shadow:0 6px 22px #0004}
 #wristPanel .heading{height:25px}
 #wristPanel .segments{margin:11px 0 13px}
@@ -391,11 +391,11 @@ dialog::backdrop{background:#08080ca8;backdrop-filter:blur(3px)}
 @media(max-width:1180px){
  .tabs{gap:4px;padding:0 13px}
  .tabs button{font-size:.835rem}
- #swatches span+span{display:none}
+ #fixInfo span+span{display:none}
 }
 @media(max-width:1030px){
  #zoomTools{position:static;transform:none}
- #swatches{margin-right:auto}
+ #fixInfo{margin-right:auto}
  #tryGroup{margin-left:auto}
  #import span{display:none}
  header{gap:8px}
@@ -409,13 +409,13 @@ dialog::backdrop{background:#08080ca8;backdrop-filter:blur(3px)}
  .tabs{justify-content:space-evenly;min-height:49px;gap:12px}
  .tabs button{font-size:.93rem;gap:8px}
  #wristPanel{bottom:63px}
- #tryGroup button span,#swatches span+span{display:inline}
+ #tryGroup button span,#fixInfo span+span{display:inline}
  #import span{display:inline}
  #colorPage,#printPage{max-width:530px;margin:auto}
  #heatKey{top:64px}
  .metrics span{font-size:.85rem}
 }
-@media(max-width:710px){#import span,#swatches span+span{display:none}}
+@media(max-width:710px){#import span,#fixInfo span+span{display:none}}
 @media(max-width:620px){
  .settings #designPage{display:block}
  .settings #designPage>.group+.group{border-top:1px solid var(--stroke);margin-top:17px;padding-top:17px}
@@ -428,7 +428,7 @@ dialog::backdrop{background:#08080ca8;backdrop-filter:blur(3px)}
  #profile button{height:33px}
  .tabs{gap:6px;justify-content:space-between;padding:0 15px}
  .tabs button{gap:6px;font-size:.88rem}
- #swatches{padding:0 9px;height:36px}
+ #fixInfo{padding:0 9px;height:36px}
  #colorsMini i{width:17px;height:17px}
  #tryGroup button{height:30px;padding:0 7px}
  #tryGroup #tune{width:25px}
@@ -447,7 +447,7 @@ dialog::backdrop{background:#08080ca8;backdrop-filter:blur(3px)}
 }
 @media(max-width:380px){
  .tabs button{font-size:.8rem}
- #swatches{padding:0 6px}
+ #fixInfo{padding:0 6px}
  #colorsMini i{width:14px;height:14px}
  .libHead .tab{font-size:.8rem}
  .libHead #count,.libHead .tab svg{display:none}
@@ -529,3 +529,11 @@ dialog::backdrop{background:#08080ca8;backdrop-filter:blur(3px)}
 #pocketControls{padding-top:2px;border-top:1px solid #403d49;margin-top:8px}
 #pocketDialog #pocketEdit{color:#cec9d8;background:none;border-color:transparent}
 #pocketDialog #flareApply{background:#ff61a7;color:#20111b;font-weight:700}
+
+#forceDialog{max-width:min(440px,90vw);padding:20px}#forceDialog .actions{display:flex;flex-wrap:wrap;gap:8px}#fitRange{line-height:1.45;margin:6px 0 10px}.fontTools{grid-template-columns:1fr 1fr auto}
+
+#fixInfo,#fix,#ornament,#screwFields{display:none!important} #saveOptions button{display:block;width:100%;margin:6px 0} #saveMore{padding:0 7px} #saveOptions{background:#24232c;border:1px solid #63596a;border-radius:12px;color:white} #bases{white-space:nowrap}
+
+#valueMenu{position:fixed;margin:0;padding:6px;border:1px solid #625563;border-radius:10px;background:#232329}#valueMenu button{display:block;width:100%;text-align:left;margin:3px 0}
+
+@media(max-width:1100px){.libHead{gap:9px;overflow-x:auto}.libHead .tab{flex-shrink:0}} #windowThicknessRow input{max-width:76px} #saveMore{min-width:26px}

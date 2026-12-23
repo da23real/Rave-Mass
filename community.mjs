@@ -3,7 +3,7 @@ import {approved} from './catalog.mjs'
 const $=id=>document.getElementById(id)
 const site='https://da23real.github.io/Rave-Mass/'
 const enc=s=>new TextEncoder().encode(s)
-const project=model=>JSON.stringify({application:'Rave Mass',version:8,software:'8.06',model})
+ const project=model=>JSON.stringify({application:'Rave Mass',version:8,software:'8.17',model})
 function element(tag,text,cls){
  const node=document.createElement(tag)
  if(text)node.textContent=text
@@ -99,8 +99,8 @@ export function community({get,name,open,toast,download,load}){
    if(image)entries.push(['photo.webp',image])
    if(include.checked)entries.push(['projet.json',enc(project(get()))])
    ready=new File([zip(entries)],'Rave-Mass-galerie.zip',{type:'application/zip'})
-   status.textContent='Contenu du ZIP · '+entries.map(([n])=>n).join(', ')+' · Rien n’est envoyé automatiquement. Transmets le ZIP à da23real en message privé sur Discord.'
-   delivery.append(button('Télécharger le ZIP',()=>{const a=element('a');a.href=URL.createObjectURL(ready);a.download=ready.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}),external('Ouvrir Discord','https://discord.gg/yuyNPKDZv'))
+   status.textContent='Contenu du ZIP · '+entries.map(([n])=>n).join(', ')+' · Rien n’est envoyé automatiquement. Télécharge le ZIP et joins-le à ton e-mail ou à ton message privé.'
+   delivery.append(button('Télécharger le ZIP',()=>{const a=element('a');a.href=URL.createObjectURL(ready);a.download=ready.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}),external('E-mail','mailto:?subject=Rave%20Mass'),external('Facebook · 3Dgirl','https://www.facebook.com/profile.php?id=61597239821663'),external('Ouvrir Discord','https://discord.gg/yuyNPKDZv'))
    if(navigator.canShare?.({files:[ready]}))delivery.append(button('Envoyer…',()=>navigator.share({files:[ready]})))
   },'btn primary'),status,delivery)
  }

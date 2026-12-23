@@ -87,10 +87,10 @@ body:not(.advanced) :is(#layerPanel,#layerTab){display:none}
 .tint{display:flex;align-items:center;font-size:.78rem;gap:6px;padding:6px 8px;border:1px solid #41414a;border-radius:7px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .tint:before{content:'';height:13px;width:13px;flex:none;border-radius:4px;background:var(--swatch);border:1px solid #ffffff42}
 @media(min-width:801px) and (max-width:1350px){
- .advanced #swatches span+span,.advanced #tryGroup button span{display:none}
+ .advanced #fixInfo span+span,.advanced #tryGroup button span{display:none}
  .advanced #zoomTools{position:static;transform:none}
  .advanced #tryGroup{margin-left:auto}
- .advanced #swatches{margin-right:auto}
+ .advanced #fixInfo{margin-right:auto}
 }
 @media(max-width:1180px){
  #save span,.brand span+span{display:none}
@@ -434,3 +434,101 @@ html:not([lang=fr]) #roles button{font-size:.73rem}
 #dirtyDialog p{font-size:13px;color:#cfcbdc;line-height:1.45}
 #dirtyDialog .dirtyActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 #dirtyDialog .dirtyActions .btn{flex:1 1 auto;min-height:34px;height:auto;padding:7px 10px;white-space:normal}
+
+#sectionChoice,#fix{display:flex;gap:3px}
+#sectionChoice button,#fix button{min-width:0;flex:1;padding:6px 3px;font-size:.81rem}
+#standBaseBox .subhead,#scoubidouBox .subhead,#sculptBox .subhead{flex-wrap:wrap;gap:4px}
+#standBaseBox span,#scoubiInfo,#sculptInfo{font-size:.77rem;color:#c3bfd1}
+#standBaseBox>label:not(.checkRow),#scoubiFields>label,#sculptBox>label,#screwFields>label:not(.checkRow){display:grid;grid-template-columns:1fr;gap:5px;margin:9px 0;font-size:.86rem}
+#scoubiFields .row,#standBaseBox .row{display:flex;align-items:center;justify-content:space-between;margin:6px 0}
+#scoubiFields .val,#standBaseBox .val{width:92px}
+#scoubiFields select,#standBaseBox select,#sculptBox select,#screwFields select{max-width:100%;min-width:0;width:100%}
+#studFit,#studPitch{background:#24232a;border:1px solid #494851;color:inherit;border-radius:6px;padding:6px;width:100%}
+#scoubiWarn{color:#ffbf7e}
+#clipFields summary,#screwFields summary{cursor:pointer;color:#ff88bd;padding:9px 0}
+#prepareList .btn,#prepareBtn{white-space:normal;height:auto;padding:8px;margin:4px 0;width:100%}
+#prepareList .notice{font-size:.8rem;line-height:1.45}
+#hardwareInfo{max-width:min(480px,94vw);padding:22px}
+
+#scoubidouBox summary{cursor:pointer;font-weight:600;padding:8px 0}#scoubiInfo{color:var(--hot);margin-left:5px}#curveLabel{display:flex;align-items:center;justify-content:space-between;margin:8px 0}#curveLabel select{max-width:65%}
+
+#severity{display:flex;gap:8px;font-size:11px;flex-wrap:wrap}#severity label:nth-child(1){color:#ffd352}#severity label:nth-child(2){color:#ff8c35}#severity label:nth-child(3){color:#ff485d}#ellipse{width:100%}#sectionChoice{margin-bottom:14px}#sculptBox{margin:8px 0}#layerList .baseRow.pick{min-width:0;flex:1}
+
+.extras{margin:10px 0;padding:9px;background:#232329;border-radius:8px}.extras summary{cursor:pointer;font-weight:600}.extras label{display:flex;align-items:center;justify-content:space-between;margin:6px 0;gap:6px}.extras input[type=number]{width:75px}.extras input[type=range]{width:105px}#spiralForm input{width:100%}
+
+#heatZones{display:grid;max-height:138px;overflow:auto;margin-top:8px}#heatZones button{text-align:left;font-size:12px;padding:5px;border-bottom:1px solid #393941}#heatZones button:hover{background:#33333c}#heatKey:before{display:none}#wristPanel .bodyProfiles .extras input{width:85px}#wristPanel{max-height:80vh;overflow:auto}
+
+#axis{display:none!important}#heatKey{left:auto!important;right:var(--edge);top:20px!important}
+.v11 label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:9px 0;font-size:12px}
+.v11 input[type=number]{width:75px}.v11 select{max-width:62%}
+.v11 input[type=range],.auxSlider{width:100%;grid-column:1/-1}
+.reset11{display:inline-flex;align-items:center;justify-content:center;min-width:21px;padding:2px;color:#ed96be;font-size:15px}
+.val.low11,.low11 input,.low11 span{color:#ffda50!important;border-color:#ffda50!important}
+#skinNotice{width:min(420px,90vw);line-height:1.55;padding:22px;border-radius:16px;background:#22212c;color:white;border:1px solid #625468}
+#skinNotice::backdrop{background:#10101ab0}
+#layerColors .picked{outline:2px solid #ff69ac}
+#fix{grid-template-columns:1fr 1fr}
+
+.adjust:has(.reset11),#seatPanel .adjust:has(.reset11){grid-template-columns:34% minmax(36px,1fr) 105px;gap:6px}
+.numeric:has(.reset11){gap:2px;padding:0 3px}
+.val:has(.reset11){width:112px;gap:3px;padding:0 3px}
+.val:has(.reset11) input{min-width:0;flex:1}
+.v11 label[hidden],.auxSlider[hidden]{display:none!important}
+#plugFields .adjust label{display:block}
+#studFit,#studPitch,#marginZone,#lining{max-width:76px}
+#layerTint{border-color:var(--accent)}
+
+#standBaseBox label:has(.auxSlider),.v11 label:has(.auxSlider),#ornament label:has(.auxSlider),#ringForm label:has(.auxSlider){display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#standBaseBox label[hidden],.v11 label[hidden]{display:none!important}
+#standBaseBox .auxSlider,.v11 .auxSlider,#ornament .auxSlider,#ringForm .auxSlider{flex:1 0 100%;min-width:0}
+#layerTint[hidden]{display:none!important}
+#structure812 [hidden]{display:none}
+#structure812 select,#innerProfileData{max-width:60%;min-width:0}
+#structure812 .numeric812:not([hidden]){display:grid;grid-template-columns:1fr 68px 24px}
+#structure812 .numeric812 input[type=number]{width:100%}
+#structure812 .numeric812 input[type=range]{grid-row:2;grid-column:1/-1;width:100%}
+#structure812 .numeric812 button{grid-row:1;grid-column:3}
+
+#heatDialog,#pocketDialog:has(#pocketView:not([hidden])){width:min(1480px,96vw);max-width:96vw;max-height:96vh;overflow:auto;background:#18171f;color:#f7f5fb;border:1px solid #494753;border-radius:16px;padding:16px}
+#heatDialog[open],#pocketDialog[open]:has(#pocketView:not([hidden])){display:grid;grid-template-columns:minmax(0,2.25fr) minmax(295px,1fr);gap:18px}
+#pocketView{grid-column:1;grid-row:1;min-width:0}
+#pocketSettings{min-width:0}
+#heatDialog #heatMap,#pocketDialog #pocketMap{display:block;position:static;width:min(100%,91vh);height:auto;max-height:none;pointer-events:auto;background:#101018;border-radius:10px;touch-action:none;cursor:grab;margin:auto}
+#heatList{max-height:60vh;overflow:auto;margin:12px 0}
+#heatList button{width:100%;padding:8px;white-space:normal;text-align:left;justify-content:start}
+#heatList button[aria-pressed=true]{background:#423145}
+#heatDialog p{font-size:13px;color:#ccc}
+#heatDialog::backdrop{background:#090911c2}
+@media(max-width:820px){#heatDialog[open],#pocketDialog[open]:has(#pocketView:not([hidden])){grid-template-columns:minmax(0,1fr)}}
+
+#formats .zipCard{border:1px solid #925072;background:#31222c;border-radius:12px}
+#formats .zipCard:has(button[hidden]){display:none}
+#outputs #formats .zipCard button{width:100%;border:0;background:transparent;min-height:0;padding-bottom:4px}
+#formats.layered #card-zip{order:-1}
+#zipExtras{display:flex;flex-wrap:wrap;gap:4px 10px;margin:3px 8px 9px 14px}
+#zipExtras label,#shareMeta label{display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
+#zipExtras input,#shareMeta input[type=checkbox]{width:13px;height:13px;accent-color:#ff65a9;margin:0}
+#shareMeta{font-size:12px;margin:8px 0;color:#d9cfda}
+#shareMeta summary{cursor:pointer}
+#shareMeta label{margin:6px 0}
+#shareMeta [hidden]{display:none}
+#shareMeta input:not([type=checkbox]){background:#24232a;color:white;min-width:0;border:1px solid #675361;border-radius:4px;padding:4px}
+
+#heatDialog>section,#heatDialog>aside{min-width:0}
+#heatDialog[open]{width:min(1480px,96vw);grid-template-columns:minmax(0,2.25fr) minmax(270px,1fr)}
+#heatDialog #heatMap{width:min(100%,98vh)}
+#heatDialog #heatList button{overflow-wrap:anywhere}
+#pocketDialog #pocketView label{display:flex;align-items:center}
+#pocketDialog #pocketView #isolate{flex:none}
+@media(max-width:820px){#heatDialog[open]{grid-template-columns:minmax(0,1fr)}}
+
+#spreadBlock[hidden],#contourLink[hidden],#contourLink label[hidden],#insertFront[hidden]{display:none!important}
+#printerSettings select,#contourLink select,#reliefMode{max-width:62%;min-width:0}
+#sliceReport:empty{display:none}
+#sliceReport{color:#ffcb86}
+
+.insert:has(#newMacro){display:flex;gap:3px;flex-wrap:wrap}.insert #newMacro{order:3}.insert:has(#newMacro) button.btn{flex:1;padding:5px 2px;font-size:12px;min-width:0}#symOptions{flex-wrap:wrap}#symOptions button{min-width:43%}
+
+.macroPicker{max-height:75vh;width:min(380px,90vw);overflow:auto;padding:20px}.macroPicker label{display:flex;gap:12px;justify-content:flex-start;padding:8px}.macroPicker button{margin:12px 8px 0 0}.macroPicker input{width:auto}
+
+#offline815{position:fixed;inset:auto 12px 12px auto;max-width:85vw;padding:10px 16px;border:1px solid #ec9958;border-radius:8px;color:#ffc595;background:#301e17;z-index:10000;pointer-events:none}

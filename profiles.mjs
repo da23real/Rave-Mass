@@ -6,7 +6,12 @@ import {splitSurface} from './wrap.mjs'
 
 export const kernel=await init()
 kernel.setup()
-export const fonts={bold:'Open Sans ExtraBold',narrow:'Open Sans Condensed',mono:'DejaVu Sans Mono'}
+for(const alphabet of Object.values(letters)){
+ alphabet['|']??=[[[0,0],[150,0],[150,1000],[0,1000]]]
+ alphabet['<']??=[[[0,430],[750,0],[750,180],[205,500],[750,820],[750,1000],[0,570]]]
+ alphabet['>']??=[alphabet['<'][0].map(([x,y])=>[750-x,y]).reverse()]
+}
+export const fonts={rRound:'Rave Round',rBubble:'Rave Bubble',rTech:'Rave Tech',rStencil:'Rave Stencil',rTribal:'Rave Tribal',rPixel:'Rave Pixel',bold:'Open Sans ExtraBold',narrow:'Open Sans Condensed',mono:'DejaVu Sans Mono'}
 export const profiles={straight:'Droit',convex:'Convexe',concave:'Concave',double:'Double'}
 const localFonts=new Map()
 const localCharset=[
@@ -122,11 +127,90 @@ export function removeLocalFont(id){
  localFonts.delete(id);delete fonts[id];return true
 }
 export const fontAvailable=id=>Object.hasOwn(fonts,id)
+// Variantes géométriques calculées en millimètres sur les contours intégrés.
+const variants={rRound:'bold',rBubble:'bold',rTech:'mono',rStencil:'bold',rTribal:'narrow',rPixel:'bold'}
+const styleCache=new Map()
+function styled(a,char,rings){
+ const base=variants[a.font],delta=(a.strokeMM||0)/2,round=a.roundMM||0
+ if(!base&&!delta&&!round)return rings
+ const key=JSON.stringify([a.font,char,a.size,a.ratio,a.italic,delta,round])
+ if(base&&styleCache.has(key))return styleCache.get(key)
+ const pool=[],keep=x=>{pool.push(x);return x}
+ try{
+  const c=kernel.CrossSection,h=a.size
+  let shape=keep(new c(rings,'EvenOdd'))
+  const offset=(d,join='Round')=>{if(d)shape=keep(shape.offset(d,join,2,16))}
+  const add=({rBubble:.034,rRound:.009,rTech:.018,rTribal:.012})[a.font]||0
+  if(a.font==='rTribal')shape=keep(shape.warp(v=>{v[0]+=.16*v[1]+h*.035*Math.sin(7*v[1]/h);v[1]*=1.04}))
+  if(a.font==='rPixel'){
+   const {min,max}=shape.bounds(),step=h/13,boxes=[]
+   for(let y=min[1];y<max[1];y+=step){
+    let start=null
+    for(let i=0;i<80;i++){
+     const x=min[0]+i*step
+     const on=x<max[0]&&i<79&&shape.windingNumber([[x+step/2,y+step/2]])[0]!==0
+     if(on&&start===null)start=x
+     if(!on&&start!==null){
+      boxes.push([[start,y],[x,y],[x,y+step],[start,y+step]])
+      start=null
+     }
+     if(x>=max[0])break
+    }
+   }
+   if(boxes.length)shape=keep(new c(boxes,'NonZero'))
+  }
+  offset(h*add+delta,a.font==='rTech'?'Square':'Round')
+  const r=round+h*({rRound:.059,rBubble:.09,rStencil:.028,rTech:.023,rTribal:.032}[a.font]||0)
+  if(r){
+   const old=shape
+   offset(-r);offset(r,a.font==='rTech'?'Square':'Round')
+   if(shape.isEmpty()||shape.area()<old.area()*.74)shape=old
+  }
+  if(a.font==='rStencil'){
+   const xmax=shape.bounds().max[0]+1
+   for(const ring of shape.toPolygons()){
+    const signed=ring.reduce((sum,[x,y],j)=>{const [u,v]=ring[(j+1)%ring.length];return sum+x*v-y*u},0)
+    if(signed>=0)continue
+    const [x,y]=ring.reduce((p,q)=>p[0]>q[0]?p:q)
+    const w=Math.max(.6,h*.09)
+    const cut=keep(keep(c.square([xmax-x+w,w])).translate([x-w,y-w/2]))
+    shape=keep(shape.subtract(cut))
+   }
+  }
+  const result=shape.isEmpty()?rings:keep(shape.simplify(Math.min(.02,h*.0007))).toPolygons()
+  if(base){if(styleCache.size>384)styleCache.clear();styleCache.set(key,result)}
+  return result
+ }finally{for(const t of pool.reverse())t.delete()}
+}
+export function glyphReport(a){
+ const reports=[],seen=new Set()
+ for(const {char,polys} of lettering(a)){
+  if(seen.has(char))continue
+  seen.add(char)
+  const shape=new kernel.CrossSection(polys,'EvenOdd'),parts=shape.decompose()
+  const core=shape.offset(-.3,'Round',2,12),wide=core.offset(.3,'Round',2,12),thin=core.decompose()
+  try{
+   const notes=[]
+   if(parts.length>1)notes.push('éléments détachés')
+   if(shape.numContour()>parts.length)notes.push(a.use==='cut'?'îlot à retenir':'cavité')
+   if(core.isEmpty()||thin.length!==parts.length||wide.area()<shape.area()*.92)notes.push('traits fins')
+   if(polys.some(loop=>loop.some(([x,y],i)=>{
+    const [u,v]=loop[(i+1)%loop.length],[j,k]=loop[(i+loop.length-1)%loop.length]
+    return (u-x)*(j-x)+(v-y)*(k-y)>.58*Math.hypot(u-x,v-y)*Math.hypot(j-x,k-y)
+   })))notes.push('angle aigu')
+   if(notes.length)reports.push(char+' · '+notes.join(', '))
+  }finally{for(const item of [...parts,...thin,wide,core,shape])item.delete()}
+ }
+ return reports
+}
+
 const sourceRings=(font,char)=>{
+ font=variants[font]||font
  if(localFonts.has(font))return localGlyph(font,char)||localGlyph(font,'?')||letters.bold['?']
  return letters[font]?.[char]??letters[font]?.['?']??letters.bold['?']
 }
 export const validText=(s,font)=>{
+ font=variants[font]||font
  if(localFonts.has(font))return Array.from(s.normalize('NFC')).every(k=>k===' '||k==='*'||!!localGlyph(font,k))
  if(!s.replaceAll('*','').trim()||s.split('*').length>2)return false
  if(!Object.hasOwn(letters,font))return true
@@ -140,11 +224,17 @@ function rawLettering(a,str){
   if(char===' '){x+=.38*a.size;continue}
   const rings=sourceRings(a.font,char)
   const xx=rings.flat().map(p=>p[0]), left=Math.min(...xx),right=Math.max(...xx)
-  const width=(right-left)*k*a.ratio
-  const polys=rings.map(ring=>[...ring].reverse().map(([u,v])=>{
+  let width=(right-left)*k*a.ratio
+  let polys=rings.map(ring=>[...ring].reverse().map(([u,v])=>{
    const y=(v-500)*k
    return [(u-(left+right)/2)*k*a.ratio+y*shear,y]
   }))
+  const mod=styled(a,char,polys)
+  if(mod!==polys){
+   const xs=mod.flat().map(v=>v[0]),l=Math.min(...xs),r=Math.max(...xs)
+   width=r-l
+   polys=mod.map(loop=>loop.map(([x,y])=>[x-(l+r)/2,y]))
+  }
   glyphs.push({char,x:x+width/2,polys,width})
   x+=width+a.tracking
  }
@@ -154,22 +244,8 @@ function rawLettering(a,str){
 export function lettering(a,pivotHalf=0){
  const text=String(a.text||'')
  if(!text.includes('*')){
-  const glyphs=[],k=a.size/1000
-  const shear=a.italic?.22:0
-  let x=0
-  for(const char of text){
-   if(char===' '){x+=.38*a.size;continue}
-   const rings=sourceRings(a.font,char)
-   const xx=rings.flat().map(p=>p[0]), left=Math.min(...xx),right=Math.max(...xx)
-   const width=(right-left)*k*a.ratio
-   const polys=rings.map(ring=>[...ring].reverse().map(([u,v])=>{
-    const y=(v-500)*k
-    return [(u-(left+right)/2)*k*a.ratio+y*shear,y]
-   }))
-   glyphs.push({char,x:x+width/2,polys,width})
-   x+=width+a.tracking
-  }
-  const half=(x-a.tracking)/2
+  const {glyphs,width}=rawLettering(a,text)
+  const half=width/2
   for(const g of glyphs)g.x-=half
   return glyphs
  }
@@ -208,6 +284,8 @@ export function pattern(a){
    for(const sign of [-1,1]){
     const f=sign*.106/d
     const v=[c*r+f*(s*dr+c*r),s*r-f*(c*dr-s*r)]
+    const q=(1-(a.roundness??100)/100)*(1/Math.max(Math.abs(c),Math.abs(s))-1)+1
+    v[0]*=q;v[1]*=q
     if(sign>0)outline.push(v);else side.unshift(v)
    }
   }
@@ -302,9 +380,19 @@ export function detailStamp(a,contours,height,extra=0,cutter=false,options={}){
  const bevelLimit=a.size*(a.kind==='text'?.037:a.kind==='wave'?.018:.043)*Math.min(1,a.ratio)
  let bevel=cutter||a.use==='mask'?0:Math.max(0,Number(a.bevel)||0)
  bevel=integrated?Math.min(height-surface,bevel,bevelLimit):Math.min(height*.68,bevel,bevelLimit)
- const adaptive=a.adaptiveBevel&&bevel>0
+ const adaptive=(a.adaptiveBevel||options.up)&&bevel>0
  if(adaptive)bevel=Math.min(Number(a.bevel),integrated?height-surface:height*.68,a.size*.22)
  const offsets=adaptive?localInset(base,bevel):null
+ if(options.up&&adaptive){
+  // Select sides in the build direction of the assembled body, before
+  // turning the insert onto its back for separate printing.
+  const [u,v]=options.up
+  for(const ring of offsets)for(const d of ring){
+   const h=d[0]*u+d[1]*v
+   if(h>=0){d[0]=0;d[1]=0}
+   else{d[0]=h*u;d[1]=h*v}
+  }
+ }
  let levels=[]
  if(bevel>0){
   for(const s of steps(a.slope)){
@@ -349,12 +437,18 @@ export function detailStamp(a,contours,height,extra=0,cutter=false,options={}){
 }
 // A planar back with a front that follows the outside cylinder. Subdivide in
 // the circumferential direction only, then return to the print-bed frame.
-export function curvedFront(mesh,angle,radius,low){
- const m=splitSurface(mesh,angle,radius)
+export function curvedFront(mesh,angle,radius,low,crown=0,width=1,axis=0,mirror=false,curvedBack=false){
+ let m=splitSurface(mesh,angle,Math.min(radius,low))
+ if(crown){
+  const cross=splitSurface(m,90,Math.min(radius,low))
+  m={faces:cross.faces,verts:cross.verts.map(([x,y,z,q])=>[y,-x,z,q])}
+ }
  const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180)
  const verts=m.verts.map(([x,y,z,q])=>{
   const sag=radius-Math.sqrt(Math.max(0,radius*radius-x*x))
-  const top=Math.max(.2,radius-low-sag)
+  const curve=crown*(1-Math.min(1,(2*(axis+(mirror?-y:y))/width)**2))-Math.max(0,crown)
+  if(curvedBack)return [x*c+y*s,y*c-x*s,Math.sqrt(Math.max(0,(low+z)**2-x*x))-low+curve,q]
+  const top=Math.max(.2,radius-low-sag+curve)
   return [x*c+y*s,y*c-x*s,z*top/(radius-low),q]
  })
  return finish(verts,m.faces,{actualBevel:mesh.actualBevel})

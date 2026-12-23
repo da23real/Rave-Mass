@@ -9,7 +9,7 @@ let c={...home},mesh,timer,raf,version=0,worker,pending,waiting=false,flat2d=fal
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
 function viewMesh(){
  if(!flat2d||mesh.review)return mesh
- if(unrolledSource!==mesh){unrolled=unroll(mesh);unrolledSource=mesh}
+ if(unrolledSource!==mesh||unrolled.p!==mesh.p){unrolled=unroll(mesh);unrolledSource=mesh}
  return unrolled
 }
 function precise(seq,w,h,frac){
@@ -124,7 +124,7 @@ function draw(){
 export function refresh(m,reset=false){
  if(m)mesh=m
  $('unfold').disabled=!!mesh?.review
- if(mesh?.review&&flat2d)reset=true
+ if(mesh?.review&&flat2d){flat2d=false;c=savedCamera||{...home};savedCamera=null;setLabel('3D');reset=false}
  if(reset){flat2d=false;c={...initialView(mesh.p,mesh.reference),q:null};setLabel('3D')}
  version++;clearTimeout(timer)
  if(!raf)raf=requestAnimationFrame(draw)
@@ -138,7 +138,7 @@ const views={
  'Isométrique':{az:.7854,el:.61548,roll:0,perspective:false,q:null},
  'Dessous':{az:0,el:-Math.PI/2,roll:0,perspective:false,q:null}
 }
-let viewLabel='3D'
+let savedCamera=null,viewLabel='3D'
 function setLabel(name){
  viewLabel=name
  $('viewBtn').setAttribute('aria-pressed',String(!flat2d))
@@ -148,8 +148,9 @@ function setLabel(name){
  $('ground').hidden=flat2d
 }
 function changeView(key){
- if(key==='3D'){flat2d=false;Object.assign(c,initialView(mesh.p,mesh.reference),{x:0,y:0,zoom:1,q:null})}
- else if(key==='2D déplié à plat'){flat2d=true;Object.assign(c,{az:0,el:Math.PI/2,roll:0,perspective:false,x:0,y:0,zoom:1,q:null})}
+ if(key==='3D'&&flat2d&&savedCamera){flat2d=false;c=savedCamera;savedCamera=null}
+ else if(key==='3D'){flat2d=false;Object.assign(c,initialView(mesh.p,mesh.reference),{x:0,y:0,zoom:1,q:null})}
+ else if(key==='2D déplié à plat'){if(!flat2d)savedCamera=structuredClone(c);flat2d=true;Object.assign(c,{az:0,el:Math.PI/2,roll:0,perspective:false,x:0,y:0,zoom:1,q:null})}
  else{flat2d=false;Object.assign(c,views[key],{x:0,y:0,zoom:1,q:null})}
  setLabel(key);refresh()
 }

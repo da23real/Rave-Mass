@@ -1,12 +1,13 @@
 // One 3MF object per master, with repeatable build instances. Bambu Studio
 // plate membership is also written separately, using zero-based instance IDs.
+import {combine} from './mesh.mjs'
 const enc=new TextEncoder()
 const xml='<?xml version="1.0" encoding="UTF-8"?>'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const meta=(k,v)=>'<metadata key="'+k+'" value="'+esc(v)+'"/>'
-export function arrange({body,masters},bed=256,margin=7,depth=bed){
+export function arrange({body,masters,flatSupport,local},bed=256,margin=7,depth=bed){
  if(![bed,depth].every(x=>Number.isFinite(x)&&x>=10&&x<=5000))throw Error('Plateau inconnu.')
- const objects=[{m:body,qty:1,name:'Corps',role:0},...masters]
+ const objects=[{m:local?combine([body,local]):body,qty:1,name:'Corps',role:0},...masters,...(flatSupport?[{m:flatSupport,qty:1,name:"Présentoir",role:3}]:[])]
  const plates=[],space=bed-2*Math.max(0,margin)
  for(const [index,obj]of objects.entries()){
   const {m,qty,name}=obj,[w,h]=m.size

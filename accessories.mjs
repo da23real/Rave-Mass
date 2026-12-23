@@ -1,6 +1,9 @@
+import {separateStand} from './stand.mjs'
 import {resolve,joinedPreview} from './layers.mjs'
 import {build,plateau} from './geometry.mjs'
 import {finish,combine} from './mesh.mjs'
+import {holeMarkers} from './scoubidou.mjs'
+import {verticalStand,normalizeStand} from './stand.mjs'
 const TAU=Math.PI*2
 // A tapered reference surface. Circumference is measured around the actual
 // polygon at its central section, independently of bracelet dimensions.
@@ -172,7 +175,7 @@ function bottom(mesh,x,y){
  }
  return lo
 }
-export function cradle(mesh){
+function legacyCradle(mesh){
  const {p,rad}=mesh,O=plateau(p),r=O-6,half=r*.77
  const slices=88
  const top=x=>O-Math.sqrt(r*r-x*x)
@@ -212,27 +215,38 @@ export function cradle(mesh){
  }
  return {base,pins}
 }
+export function cradle(mesh,raw={}){
+ if(mesh.p.flatStand)return separateStand(mesh)
+ const p=mesh.p,st=normalizeStand({...p,...raw})
+ if(st.style==='cradle'||!p.open)return {...legacyCradle(mesh),style:'cradle'}
+ return verticalStand(mesh,raw)
+}
 export function sceneFor(raw,reference=null,masks=true){
  const main=build(raw),{p}=main
  const layout=resolve(main)
- const pieces=[main,...joinedPreview(main,layout,false)]
- if(p.pose==='stand'){
-  const {base,pins}=cradle(pieces.length===1?main:combine(pieces,{p,rad:main.rad}))
+ const pieces=[main,...joinedPreview(main,layout,false,true)]
+ if(p.pose==='stand'||p.flatStand){
+  const support=cradle(pieces.length===1?main:combine(pieces,{p,rad:main.rad}))
+  const {base,pins}=support
+  main.standInfo={style:support.style,stability:support.stability,placement:support.placement,thread:support.thread,threadLength:support.threadLength}
   pieces.push(base,...pins)
  }
  const meta={p,step:main.step,actualH:main.actualH,rad:main.rad}
  const printable=pieces.length===1?main:combine(pieces,meta)
  const fit=reference&&(p.type==='bracelet'||p.type==='collier')&&reference.on
- const ghosts=masks?layout.groups.filter(g=>g.a.enabled&&['mask','cut'].includes(g.a.use)).flatMap(g=>g.items.map(t=>t.mesh)):[]
+ const ghosts=masks?layout.groups.filter(g=>['mask','cut'].includes(g.a.use)).flatMap(g=>g.items.map(t=>t.mesh)):[]
+ const marks=p.scoubidou?.enabled&&p.scoubidou.transparent&&p.shape===6&&p.section==='round'?holeMarkers(p):[]
+ for(const a of p.layers||[])if(a.kind==='bores'&&a.bores?.transparent&&!a.view)marks.push(...holeMarkers({...p,scoubidou:a.bores}))
  const body=fit?[p.type==='collier'?neck(p,reference):arm(p,reference)]:[]
- const out=fit||ghosts.length?combine([...pieces,...ghosts,...body],meta):printable
+ const out=fit||ghosts.length||marks.length?combine([...pieces,...ghosts,...marks,...body],meta):printable
  out.layout=layout;out.masks=masks
  out.printSize=printable.size;out.printVolume=printable.volume
  out.reference=fit?reference:null
  out.pinCount=pieces.filter(m=>m.role===4).length
+ out.standInfo=main.standInfo
  out.separateRoles=layout.groups.filter(g=>g.a.use==='part'||g.items.some(t=>t.mount)).map(g=>g.role)
  const support=layout.groups.some(g=>g.a.use==="part"&&g.items.length)?combine([main,...layout.groups.filter(g=>["join","piece"].includes(g.a.use)).flatMap(g=>g.items.filter(t=>!t.mount).map(t=>t.mesh))]):printable
- const bedMesh=out.separateRoles.length&&p.pose!=='stand'?support:printable
+ const bedMesh=out.separateRoles.length&&p.pose!=='stand'&&!p.flatStand?support:printable
  out.printSize=bedMesh.size
  out.printCenter=bedMesh.min.map((v,i)=>v+bedMesh.size[i]/2)
  out.overhang=support.normals.reduce((count,n,i)=>count+Number(n[2]<-Math.cos(p.angle*Math.PI/180)-1e-5&&support.faces[i].some(j=>support.verts[j][2]>.01)),0)

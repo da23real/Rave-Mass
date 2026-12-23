@@ -36,8 +36,8 @@ export function collection(base){
   model('Tunnel','Mono','#91d6cc',29,[
    {id:'windows',name:'Fenêtres',kind:'diamond',size:14,ratio:1.35,n:12,anchor:'through',use:'cut'}
   ]),
-  model('Déclic','Kit','#333441',24,[
-   {id:'snap',name:'Clips',kind:'hex',size:16,n:9,use:'part',seat:3,play:.2,eject:true,bore:2.5,h:1,bevel:.3,front:'curved',color:'#f9a45f',fix:'clip'}
+  model('Collage','Kit','#333441',24,[
+   {id:'snap',name:'Inserts collés',kind:'hex',size:16,n:9,use:'part',seat:3,play:.2,eject:true,bore:2.5,h:1,bevel:.3,front:'curved',color:'#f9a45f',fix:'glue'}
   ],{t:4.5}),
   model('Ondes Macro','Mono','#232836',31,[
    {id:'waves',name:'Ondes mères',kind:'wave',size:16,n:5,use:'piece',h:.28,bevel:.28,color:'#ff5fa6'},

@@ -26,10 +26,10 @@ async function standMeshes(main,parts){
   return finish(verts,faces,{role})
  }
  try{
-  const jewel=solid(main),stand=solid(base),bridges=solid(combine(pins))
+  const jewel=solid(main),stand=base.shells?keep(Manifold.union(base.shells.map(solid))):solid(base),bridges=solid(combine(pins))
   if(parts){
    const trimmed=keep(keep(bridges.subtract(jewel)).subtract(stand))
-   return [...main.parts,base,convert(trimmed,4)]
+   return [...(main.parts.length?main.parts:[main]),base,convert(trimmed,4)]
   }
   const whole=keep(Manifold.union([stand,jewel,bridges]))
   return [convert(whole,0)]
@@ -39,6 +39,11 @@ const crcLut=Uint32Array.from({length:256},(_,c)=>{
  for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1
  return c>>>0
 })
+export function crc32(bytes){
+ let crc=-1
+ for(const b of bytes)crc=crcLut[(crc^b)&255]^(crc>>>8)
+ return (~crc)>>>0
+}
 export function zip(entries){
  const parts=[],catalog=[]
  let offset=0,total=0
@@ -100,14 +105,14 @@ function assembledZip(p,parts,modifiers,warnings){
  rows.push('','Liste des volumes dans leur position d’assemblage')
  const entries=[...parts,...modifiers].map((m,i)=>{
   const name=String(i+1).padStart(2,'0')+'_'+m.label+'.stl'
-  rows.push(name+'    '+(modifiers.includes(m)?'Réglages uniquement':renderColor(p,m.role).toUpperCase()))
+  rows.push(name+'    '+(modifiers.includes(m)?'Réglages uniquement':renderColor(p,m.role??0).toUpperCase()))
   return [name,stl(m)]
  })
  entries.push(['LIRE-MOI.md',data(rows.concat([''],warnings).join('\r\n'))])
  return {entries,bytes:zip(entries),count:entries.length-1}
 }
 export async function makeFile(raw,format,options=null){
- if(raw.layers?.length){
+ if(options?.smallSupports||raw.female||raw.flatStand||raw.layers?.length||raw.scoubidou?.enabled||raw.endsOn||raw.pose==='stand'&&raw.standStyle!=='cradle'){
   const {fabricate}=await import('./manufacture.mjs')
   const {body,entries,assembly,modifiers,warning}=await fabricate(raw,format==='zip'?'assembly':format==='kit'?'zip':format,options)
   if(format==='zip')return assembledZip(raw,assembly,modifiers,warning)
@@ -118,10 +123,11 @@ export async function makeFile(raw,format,options=null){
  const split=format!=='stl'
  const main=build(raw,split)
  const {p}=main
- const parts=p.pose==='stand'?await standMeshes(main,split):split?main.parts:[main]
+ const parts=p.pose==='stand'?await standMeshes(main,split):split?(main.parts.length?main.parts:[main]):[main]
  for(const [i,m] of parts.entries()){
   if(!inspect(m))throw Error('Maillage non valide. Vérifie le profil et l’espacement.')
-  const name=['Base','Motif','Accent','Presentoir','Picots'][m.role??0]
+  m.role=m.role??0
+  const name=['Base','Motif','Accent','Presentoir','Picots'][m.role]
   m.label=String(i+1).padStart(2,'0')+'_'+name
  }
  if(format==='zip')return assembledZip(p,parts,[],[])

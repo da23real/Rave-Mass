@@ -1,3 +1,4 @@
+import {grades,colors} from './severity.mjs'
 // Orthogonal camera axes with optional perspective. The rasterizer needs no GPU,
 // remote resources or driver extension. Angles are in radians.
 import {renderColor,plateau} from './geometry.mjs'
@@ -73,7 +74,7 @@ export function orbitCamera(c,dx,dy,twist=0){
 // face sont créés pour ce rendu visuel, sans effet sur les exports.
 export function unroll(mesh){
  if(mesh.unrolled||mesh.review)return mesh
- const p=mesh.p,flat=p.pose==='flat',stand=p.pose==='stand',feet=p.pose==='feet'
+ const p=mesh.p,flat=p.pose==='flat',stand=p.pose==='stand'&&(!p.open||p.standStyle==='cradle'&&!p.endsOn),feet=p.pose==='feet'&&!p.endsOn
  const r=p.d/2,R=r+p.t,angle=2*Math.asin(Math.min(1,Math.max(0,p.open/p.d))),span=Math.PI*2-angle
  const start=Math.PI/2+angle/2,length=span*R,TAU=Math.PI*2,top=plateau(p)
  const polar=mesh.verts.map(v=>{
@@ -190,7 +191,11 @@ export function raster(mesh,view,id,quick=false,wire=false){
  const {X,Y,Z,pts,width:W,height:H,dx,dy,diam}=view
  const size=W*H, pixels=new Uint8ClampedArray(size*4)
  const depth=new Float32Array(size).fill(-1e8),norm=new Int32Array(size), ambient=new Float32Array(size)
- const colorIndex=new Uint8Array(size)
+ const colorIndex=new Uint8Array(size),risk=new Uint8Array(size)
+ const level=mesh.warn?grades(mesh).levels:null
+ const ghost=mesh.p.baseView===1||mesh.p.standView===1||mesh.p.layers?.some(a=>a.view===1)
+ const ghostZ=ghost?new Float32Array(size).fill(-1e10):null,ghostRole=ghost?new Uint8Array(size):null
+ const xray=mesh.p.layers?.some(a=>a.kind==='bores'&&a.bores?.transparent&&a.bores.enabled&&!a.view)||!!(mesh.p.scoubidou?.enabled&&mesh.p.scoubidou?.transparent&&mesh.p.shape===6&&mesh.p.section==='round')
  const skin=(mesh.reference?.skin||'#b59384').slice(1).match(/../g).map(c=>parseInt(c,16))
  const palettes=[],flatColors=[]
  if(mesh.unrolled)for(const k of new Set(mesh.roles)){
@@ -198,11 +203,14 @@ export function raster(mesh,view,id,quick=false,wire=false){
   flatColors[k]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))
  }
  for(const k of new Set(mesh.roles))if(k!==5)palettes[k]=material(renderColor(mesh.p,k))
+ const orientation=mesh.p.placementMap&&!mesh.unrolled?new Uint8Array(size):null
  const alert=mesh.warn?-Math.cos(mesh.p.angle*Math.PI/180)-1e-5:-2
  for(let i=0;i<mesh.faces.length;i++){
   const f=mesh.faces[i],a=pts[f[0]],b=pts[f[1]],c=pts[f[2]],n=mesh.normals[i]
   const part=mesh.roles[i]
-  const role=(part<3||part>=7&&!['mask','cut'].includes(mesh.p.layers[part-7].use))&&!mesh.separateRoles?.includes(part)&&n[2]<alert&&f.some(j=>mesh.verts[j][2]>.01)?6:part
+  const state=part<3?mesh.p.baseView:part===3||part===4?mesh.p.standView:part>=7?mesh.p.layers[part-7]?.view:0
+  if(state===2)continue
+  const role=part,grade=level?.[i]||0
   const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1]
   const det=ux*vy-uy*vx
   if(det>=-1e-8)continue
@@ -226,11 +234,13 @@ export function raster(mesh,view,id,quick=false,wire=false){
    for(let x=left;x<=right;x++,k++,s+=ds,t+=dt){
     if(s< -1e-7||t< -1e-7||s+t>1.0000001)continue
     const l=1-s-t, z=l*a[2]+s*b[2]+t*c[2]
-    if(z<depth[k])continue
+    if(state===1){if(z>ghostZ[k]){ghostZ[k]=z;ghostRole[k]=role}continue}
+    if(z<depth[k]&&!(xray&&part===6))continue
     depth[k]=z;norm[k]=bore?((Math.round(iy+s*sdy+t*tdy)<<10)+Math.round(ix+s*sdx+t*tdx)):lookup
     let ao=(a[3]*l+b[3]*s+c[3]*t)*bias
     if(wire&&(s<light*Math.hypot(ds,hs)||t<light*Math.hypot(dt,ht)||l<light*Math.hypot(ds+dt,hs+ht)))ao*=.23
-    ambient[k]=ao; colorIndex[k]=role
+    ambient[k]=ao; colorIndex[k]=role;risk[k]=grade
+    if(orientation)orientation[k]=part<3||part>=7?n[2]<-Math.cos(mesh.p.angle*Math.PI/180)?3:n[2]<.05?2:1:0
    }
   }
  }
@@ -270,6 +280,15 @@ export function raster(mesh,view,id,quick=false,wire=false){
   const m=mesh.unrolled?Math.max(.88,ambient[k]):ambient[k]*Math.max(.36,1-occ*.079)
   const add=glint*119*m+grain
   const j=k*4,idx=colorIndex[k]
+  if(risk[k]&&mesh.p.filters?.[risk[k]]!==false){
+   const col=colors[risk[k]]
+   for(let q=0;q<3;q++)pixels[j+q]=parseInt(col.slice(q*2+1,q*2+3),16)*m
+   pixels[j+3]=255;continue
+  }
+  if(orientation?.[k]){
+   const rank=orientation[k]
+   pixels[j]=(rank===1?52:248)*m;pixels[j+1]=(rank===1?214:rank===2?161:57)*m;pixels[j+2]=(rank===1?146:68)*m;pixels[j+3]=255;continue
+  }
   if(idx===5){
    const tone=m*(.69+.38*ny/251-.18*nx/251+.27*nz/251)
    pixels[j]=skin[0]*tone+grain;pixels[j+1]=skin[1]*tone+grain;pixels[j+2]=skin[2]*tone+grain
@@ -293,7 +312,12 @@ export function raster(mesh,view,id,quick=false,wire=false){
   pixels[j]=pal[ix]*m+add
   pixels[j+1]=pal[ix+1]*m+add
   pixels[j+2]=pal[ix+2]*m+add
-  pixels[j+3]=255
+  pixels[j+3]=xray&&idx===0?72:255
+ }
+ if(ghost)for(let k=0;k<size;k++)if(ghostZ[k]>-1e9&&ghostZ[k]>=depth[k]){
+  const j=k*4,col=renderColor(mesh.p,ghostRole[k]),alpha=pixels[j+3]?0.32:1
+  for(let q=0;q<3;q++)pixels[j+q]=pixels[j+q]*(1-alpha)+parseInt(col.slice(1+2*q,3+2*q),16)*alpha
+  pixels[j+3]=Math.max(92,pixels[j+3])
  }
  return pixels
 }
